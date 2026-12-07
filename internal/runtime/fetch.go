@@ -53,6 +53,11 @@ func Fetch(ctx context.Context, art Artifact, destDir string) (err error) {
 			return err
 		}
 		_ = os.Remove(partial)
+		if art.Layout == LayoutRustDist {
+			if err := mergeRustDist(extractDir); err != nil {
+				return err
+			}
+		}
 		bin := filepath.Join(extractDir, filepath.FromSlash(art.Bin))
 		info, statErr := os.Stat(bin)
 		if statErr != nil || info.IsDir() {

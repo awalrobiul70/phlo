@@ -482,7 +482,7 @@
 
           <section class="panel">
             <h2>Toolchains</h2>
-            <p class="hint">Selected builds go on the project Terminal PATH after PHP. Phlo does not run or proxy apps written in them.</p>
+            <p class="hint">Selected builds go on the project Terminal PATH after PHP. Phlo does not start apps written in them. A project's App button can send its host to such an app.</p>
             <div id="toolchains"></div>
             <div class="row status-row docker-engine">
               <div id="docker-engine" class="hint">Docker engine not checked yet.</div>
@@ -519,6 +519,11 @@
             </div>
             <p id="add-project-hint" class="hint">Creates home/name/public_html and serves name.test. Links include the port when it is not 80 or 443. Log opens that project's log.</p>
           </form>
+          <div class="project-filter">
+            <label for="project-filter">Filter projects</label>
+            <input id="project-filter" type="search" autocomplete="off" placeholder="Project, subdomain, or host">
+            <p id="project-filter-count" class="hint" aria-live="polite"></p>
+          </div>
           <div id="sites"></div>
         </section>
       </section>
@@ -588,7 +593,11 @@ $tcp.Close()</pre>
           <p>Share on a project opens one ngrok tunnel after you save an authtoken under Settings → ngrok. HeidiSQL and SQLyog open MariaDB from the MariaDB card. They do not start with the stack.</p>
 
           <h3>Terminal</h3>
-          <p>Terminal on a project opens a shell in that folder. <code>php</code> is the PHP selected for that folder. When Composer is downloaded under Runtimes, <code>composer</code> also works there and uses that same PHP with Phlo's <code>runtime/composer/composer.phar</code>. You do not need to type the full path to <code>php.exe</code> or <code>composer.phar</code>. Settings → Toolchains can put Node.js, Python, Java, C++, and the Docker CLI on that PATH. Phlo does not run apps written in those languages, and it does not start a Docker engine.</p>
+          <p>Terminal on a project opens a shell in that folder. <code>php</code> is the PHP selected for that folder. When Composer is downloaded under Runtimes, <code>composer</code> also works there and uses that same PHP with Phlo's <code>runtime/composer/composer.phar</code>. You do not need to type the full path to <code>php.exe</code> or <code>composer.phar</code>. Settings → Toolchains can put Node.js, Python, Java, C++, Go, Rust, the Laravel CLI, and the Docker CLI on that PATH. Phlo does not start apps written in those languages, and it does not start a Docker engine.</p>
+          <h3>Laravel for PHP, Go, or Rust</h3>
+          <p>Laravel on a project row asks which edition to create. PHP installs into that folder with Composer. Go and Rust are beta: download Go or Rust, Node.js, and the Laravel CLI under Settings → Toolchains and install Git yourself. The Terminal runs <code>laravel new {name} --go</code> (or <code>--rust</code>), which makes a new folder named after the project, and leaves you inside it. Run <code>laravel dev</code> there, then press App on the project row and enter port 8000 so the project's host opens the app. Clear the port to serve the folder with PHP again.</p>
+          <h3>Find a project</h3>
+          <p>Filter projects on the Projects page matches a project name, its host, and its subdomains. A project whose own name matches shows every row. A project that matches only through a subdomain shows just those subdomains.</p>
         </section>
       </section>
 
@@ -606,7 +615,7 @@ $tcp.Close()</pre>
           <p><button type="button" id="about-update" class="secondary" hidden>Update</button></p>
           <p>Phlo is a personal, portable local development environment for Windows and Linux. It keeps the web server, PHP builds, Composer, configuration, and project folders inside this repository tree.</p>
           <p>Sites live under <code>home/{account}/public_html</code> (Settings can move the project folder) and open as <code>{account}.test</code>. Nginx, PHP pools, MariaDB, MongoDB, PostgreSQL, Redis, Memcached, and Mailpit listen on <code>127.0.0.1</code>. The dashboard also binds to loopback. When you set a Host IP in Settings, Nginx also serves your projects on that address so other devices on your network can open them; phpMyAdmin, the dashboard, and the databases stay on <code>127.0.0.1</code>.</p>
-          <p>Node.js, Python, Java, and C++ are toolchains on the project Terminal PATH. Phlo does not start or proxy apps written in them.</p>
+          <p>Node.js, Python, Java, C++, Go, Rust, and the Laravel CLI are toolchains on the project Terminal PATH. Phlo does not start apps written in them; the App button on a project sends its host to an app you run on 127.0.0.1.</p>
           <p>Docker is the CLI only. It connects to an engine already on this machine (Docker Desktop, WSL2, or a system dockerd). Phlo never installs or starts the engine.</p>
         </section>
       </section>
@@ -646,6 +655,38 @@ $tcp.Close()</pre>
       <div class="actions">
         <button type="button" id="path-cancel" class="quiet">Cancel</button>
         <button type="button" id="path-apply">Apply</button>
+      </div>
+    </form>
+  </dialog>
+
+  <dialog id="laravel-dialog">
+    <form method="dialog">
+      <p class="eyebrow">Laravel</p>
+      <h2>Create a Laravel project</h2>
+      <p id="laravel-site" class="dialog-site"></p>
+      <p class="hint">Choose the edition. PHP installs into this folder. Go and Rust are beta; they create a new folder inside this one, and you run them with <code>laravel dev</code>.</p>
+      <div id="laravel-editions"></div>
+      <p id="laravel-note" class="hint"></p>
+      <p id="laravel-error" role="alert"></p>
+      <div class="actions">
+        <button type="button" id="laravel-cancel" class="quiet">Cancel</button>
+        <button type="button" id="laravel-create">Create</button>
+      </div>
+    </form>
+  </dialog>
+
+  <dialog id="app-dialog">
+    <form method="dialog">
+      <p class="eyebrow">App</p>
+      <h2>Go or Rust app</h2>
+      <p id="app-site" class="dialog-site"></p>
+      <p class="hint">Send this host to an app on 127.0.0.1 instead of PHP, such as a Laravel for Go or Rust project. Create it with the Laravel button (Go or Rust), then run <code>laravel dev</code> in the Terminal it opens. Phlo does not start the app. Leave the port empty to serve the folder with PHP again.</p>
+      <label for="app-port">Port (1024–65535)</label>
+      <input id="app-port" type="number" min="1024" max="65535" inputmode="numeric" placeholder="8000">
+      <p id="app-error" role="alert"></p>
+      <div class="actions">
+        <button type="button" id="app-cancel" class="quiet">Cancel</button>
+        <button type="button" id="app-apply">Apply</button>
       </div>
     </form>
   </dialog>

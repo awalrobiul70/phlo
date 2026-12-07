@@ -28,6 +28,9 @@ type Artifact struct {
 	Format  string   `json:"format"`
 	Bin     string   `json:"bin"`
 	Skip    []string `json:"skip,omitempty"`
+	// Layout names an extra step after the archive is unpacked. "rust-dist" merges the component
+	// folders of a Rust standalone installer into one tree.
+	Layout string `json:"layout,omitempty"`
 	// PHP and TS select the PHP build a phpExtensions entry is for, such as 8.3 non-thread-safe.
 	PHP string `json:"php,omitempty"`
 	TS  bool   `json:"ts,omitempty"`
@@ -174,6 +177,15 @@ func (a Artifact) validate(kind string, php bool) error {
 	}
 	if err := validBin(a.Bin); err != nil {
 		return fmt.Errorf("%s bin %s", kind, err)
+	}
+	switch a.Layout {
+	case "":
+	case LayoutRustDist:
+		if a.Format != "tar.gz" {
+			return fmt.Errorf("%s %s layout %s needs a tar.gz archive", kind, a.Version, a.Layout)
+		}
+	default:
+		return fmt.Errorf("%s %s layout must be empty or %s", kind, a.Version, LayoutRustDist)
 	}
 	for _, pattern := range a.Skip {
 		if pattern == "" || strings.ContainsAny(pattern, `/\`) {

@@ -326,6 +326,61 @@
         "bin": "bin/g++.exe"
       }
     ],
+    "go": [
+      {
+        "version": "1.27.4",
+        "os": "windows",
+        "arch": "amd64",
+        "url": "https://go.dev/dl/go1.27.4.windows-amd64.zip",
+        "sha256": "178ab98950ac69ab25069307dc6ade79f3816e414cce95b4da166a115cde1e7e",
+        "format": "zip",
+        "bin": "bin/go.exe"
+      },
+      {
+        "version": "1.27.4",
+        "os": "linux",
+        "arch": "amd64",
+        "url": "https://go.dev/dl/go1.27.4.linux-amd64.tar.gz",
+        "sha256": "7226736c2339719cda28fbf3a54d71aa63bcefe376e98cef00034268dab24840",
+        "format": "tar.gz",
+        "bin": "bin/go"
+      }
+    ],
+    "rust": [
+      {
+        "version": "1.100.1",
+        "os": "windows",
+        "arch": "amd64",
+        "url": "https://static.rust-lang.org/dist/rust-1.100.1-x86_64-pc-windows-gnu.tar.gz",
+        "sha256": "e1769cee5abab191c2c223364aecdae4a61fb79110cc7463713d1dd4062e4cb6",
+        "format": "tar.gz",
+        "layout": "rust-dist",
+        "bin": "bin/cargo.exe",
+        "skip": ["rust-docs*"]
+      },
+      {
+        "version": "1.100.1",
+        "os": "linux",
+        "arch": "amd64",
+        "url": "https://static.rust-lang.org/dist/rust-1.100.1-x86_64-unknown-linux-gnu.tar.gz",
+        "sha256": "0b9af2dbe8d25733adcaac2da452fbe3e43cf4300255102d20d4d1c2e386935d",
+        "format": "tar.gz",
+        "layout": "rust-dist",
+        "bin": "bin/cargo",
+        "skip": ["rust-docs*"]
+      }
+    ],
+    "laravel": [
+      {
+        "version": "0.5.1",
+        "os": "windows",
+        "arch": "amd64",
+        "url": "https://github.com/laravel/cli-releases/releases/download/v0.5.1/laravel-cli-x86_64-pc-windows-msvc.zip",
+        "sha256": "7d743d2c7b2ef23e155e48a532ef7fe06501b410458b5f15dba3732562940d29",
+        "format": "zip",
+        "bin": "laravel.exe"
+      }
+    ],
     "docker": [
       {
         "version": "29.9.0",

@@ -39,6 +39,8 @@ const banner = document.querySelector("#banner");
 const rootProblem = document.querySelector("#root-problem");
 const hostsWarning = document.querySelector("#hosts-warning");
 const sitesEl = document.querySelector("#sites");
+const projectFilter = document.querySelector("#project-filter");
+const projectFilterCount = document.querySelector("#project-filter-count");
 const runtimesEl = document.querySelector("#runtimes");
 const runtimeCategoriesEl = document.querySelector("#runtime-categories");
 const runtimesTitleEl = document.querySelector("#runtimes-title");
@@ -61,6 +63,10 @@ const toolchainsEl = document.querySelector("#toolchains");
 const phpDialog = document.querySelector("#php-dialog");
 const hostDialog = document.querySelector("#host-dialog");
 const pathDialog = document.querySelector("#path-dialog");
+const appDialog = document.querySelector("#app-dialog");
+const appPort = document.querySelector("#app-port");
+const appError = document.querySelector("#app-error");
+let activeAppTarget = "";
 const phpError = document.querySelector("#php-error");
 const hostError = document.querySelector("#host-error");
 const pathError = document.querySelector("#path-error");
@@ -959,17 +965,27 @@ function renderSites() {
     sitesEl.append(el("p", "No sites yet. Add an account to create name/public_html in the project folder.", "empty"));
     return;
   }
-  for (const site of state.sites) {
+  const query = projectFilter.value.trim();
+  const shown = filterSites(state.sites, query);
+  projectFilterCount.textContent = query ? `Showing ${shown.length} of ${state.sites.length} projects` : "";
+  if (shown.length === 0) {
+    sitesEl.append(el("p", `No project or subdomain matches "${query}".`, "empty"));
+    return;
+  }
+  for (const { site, publicHtml, subdomains, partial } of shown) {
     const card = el("article", undefined, "card");
     const head = el("div");
     head.append(el("p", "Account", "eyebrow"), el("h3", site.account));
+    if (partial) {
+      head.append(el("p", `Matching subdomains: ${subdomains.length} of ${site.subdomains.length}`, "hint"));
+    }
     card.append(head);
     const roots = el("ul", undefined, "roots");
-    if (site.publicHtml) {
-      roots.append(rootLine(site.account, "public_html", site.publicHtml.host, site.publicHtml.php, site.publicHtml.phpSource, site.publicHtml.documentRoot, site.publicHtml.phpPath, ""));
+    if (site.publicHtml && publicHtml) {
+      roots.append(rootLine(site.account, "public_html", site.publicHtml.host, site.publicHtml.php, site.publicHtml.phpSource, site.publicHtml.documentRoot, site.publicHtml.phpPath, "", site.publicHtml.appPort || 0));
     }
-    for (const sub of site.subdomains) {
-      roots.append(rootLine(site.account, sub.name, sub.host, sub.php, sub.phpSource, sub.documentRoot, sub.phpPath, sub.path || ""));
+    for (const sub of subdomains) {
+      roots.append(rootLine(site.account, sub.name, sub.host, sub.php, sub.phpSource, sub.documentRoot, sub.phpPath, sub.path || "", sub.appPort || 0));
     }
     card.append(roots);
     const actions = el("div", undefined, "card-tools");
@@ -995,9 +1011,32 @@ function renderSites() {
   paintShares();
 }
 
-function rootLine(account, target, host, php, source, path, phpPath, pathTarget) {
+// filterSites keeps a project when the text is in its name or host. The whole project is shown then.
+// A project whose subdomain name or host matches shows only those subdomains.
+function filterSites(sites, query) {
+  const q = query.trim().toLowerCase();
+  const has = (...values) => values.some((value) => (value || "").toLowerCase().includes(q));
+  const out = [];
+  for (const site of sites) {
+    if (!q || has(site.account, site.host, site.customHost, site.defaultHost)) {
+      out.push({ site, publicHtml: true, subdomains: site.subdomains, partial: false });
+      continue;
+    }
+    const subdomains = site.subdomains.filter((sub) => has(sub.name, sub.host));
+    if (subdomains.length > 0) {
+      out.push({ site, publicHtml: false, subdomains, partial: true });
+    }
+  }
+  return out;
+}
+
+projectFilter.addEventListener("input", renderSites);
+
+function rootLine(account, target, host, php, source, path, phpPath, pathTarget, port) {
   const item = el("li", undefined, "root");
-  const badge = el("span", `PHP ${php}`, source === "override" ? "badge override" : "badge");
+  const badge = port
+    ? el("span", `App :${port}`, "badge override")
+    : el("span", `PHP ${php}`, source === "override" ? "badge override" : "badge");
   const tools = el("span", undefined, "root-tools");
   const folder = el("button", "Folder", "secondary mini");
   folder.type = "button";
@@ -1011,12 +1050,17 @@ function rootLine(account, target, host, php, source, path, phpPath, pathTarget)
   terminal.addEventListener("click", () => openTerminal({ kind: "site", account, target }));
   const laravel = el("button", "Laravel", "secondary mini");
   laravel.type = "button";
-  laravel.addEventListener("click", () => openTerminal({ kind: "laravel", account, target }));
+  laravel.title = "Create a Laravel project here: PHP, Go, or Rust";
+  laravel.addEventListener("click", () => openLaravel(account, target));
   const share = el("button", "Share", "secondary mini");
   share.type = "button";
   share.dataset.shareHost = host;
   share.addEventListener("click", () => shareHost(host, share));
-  tools.append(folder, log, terminal, laravel, share);
+  const app = el("button", "App", "secondary mini");
+  app.type = "button";
+  app.title = "Proxy this host to a Go or Rust app on 127.0.0.1";
+  app.addEventListener("click", () => openApp(account, target));
+  tools.append(folder, log, terminal, laravel, share, app);
   if (target !== "public_html") {
     const changePath = el("button", "Path", "secondary mini");
     changePath.type = "button";
@@ -1034,7 +1078,7 @@ function rootLine(account, target, host, php, source, path, phpPath, pathTarget)
   const shared = el("span", "", "source");
   shared.dataset.shareUrl = host;
   const pathNote = el("span", pathTarget ? "same as " + pathTarget : "", "source");
-  item.append(hostLinks(host), badge, el("span", source, "source"), tools, shared, pathNote, el("code", path, "doc-root"), phpRow);
+  item.append(hostLinks(host), badge, el("span", port ? "proxy" : source, "source"), tools, shared, pathNote, el("code", path, "doc-root"), phpRow);
   return item;
 }
 
@@ -1139,7 +1183,7 @@ async function openTerminal(body) {
   showBanner("");
   try {
     await api("POST", "/api/terminal", body);
-    const message = body.kind === "laravel"
+    const message = body.kind.startsWith("laravel")
       ? "Laravel install started."
       : body.kind === "folder"
         ? "Folder opened."
@@ -1243,6 +1287,83 @@ function openPath(account, subdomain) {
   }
   pathChoice.value = sub.path || "";
   pathDialog.showModal();
+}
+
+// laravelEditions are the choices in the Laravel dialog. needs lists the toolchain kinds the
+// edition requires; Git is checked by Phlo when the Terminal opens.
+const laravelEditions = [
+  { key: "php", label: "Laravel for PHP", kind: "laravel", note: "Installs into this folder with Composer and this folder's PHP.", needs: [] },
+  { key: "go", label: "Laravel for Go (beta)", kind: "laravel-go", note: "Go 1.27 or newer. Creates a new folder in this project with laravel new --go.", needs: ["go", "node", "laravel"] },
+  { key: "rust", label: "Laravel for Rust (beta)", kind: "laravel-rust", note: "Rust 1.99 or newer. Creates a new folder in this project with laravel new --rust.", needs: ["rust", "node", "laravel"] },
+];
+const laravelDialog = document.querySelector("#laravel-dialog");
+const laravelChoices = document.querySelector("#laravel-editions");
+const laravelNote = document.querySelector("#laravel-note");
+const laravelError = document.querySelector("#laravel-error");
+let activeLaravel = { account: "", target: "" };
+
+function openLaravel(account, target) {
+  activeLaravel = { account, target };
+  laravelError.textContent = "";
+  document.querySelector("#laravel-site").textContent = target === "public_html" ? account : `${account}/${target}`;
+  const last = localStorage.getItem("phlo.laravelEdition") || "php";
+  laravelChoices.replaceChildren();
+  for (const edition of laravelEditions) {
+    const row = el("label", undefined, "choice");
+    const input = document.createElement("input");
+    input.type = "radio";
+    input.name = "laravel-edition";
+    input.value = edition.key;
+    input.checked = edition.key === last;
+    input.addEventListener("change", paintLaravelNote);
+    const text = el("span", undefined, "choice-text");
+    text.append(el("strong", edition.label), el("span", edition.note, "hint"));
+    row.append(input, text);
+    laravelChoices.append(row);
+  }
+  if (!laravelChoices.querySelector("input:checked")) laravelChoices.querySelector("input").checked = true;
+  paintLaravelNote();
+  laravelDialog.showModal();
+}
+
+function selectedLaravel() {
+  const input = laravelChoices.querySelector("input:checked");
+  return laravelEditions.find((item) => item.key === (input ? input.value : "php")) || laravelEditions[0];
+}
+
+// paintLaravelNote lists which toolchains the chosen edition still needs.
+function paintLaravelNote() {
+  const edition = selectedLaravel();
+  laravelNote.textContent = "";
+  if (edition.needs.length === 0) return;
+  const tools = state.runtime.tools || [];
+  const parts = edition.needs.map((kind) => {
+    const tool = tools.find((item) => item.kind === kind);
+    const label = tool ? tool.label : kind;
+    return tool && tool.selected.installed ? `${label} ${tool.selected.version}: installed` : `${label}: missing`;
+  });
+  laravelNote.textContent = `${parts.join(" · ")}. Git must be installed on this PC. Download missing toolchains under Settings, Toolchains.`;
+}
+
+document.querySelector("#laravel-cancel").addEventListener("click", () => laravelDialog.close());
+document.querySelector("#laravel-create").addEventListener("click", async () => {
+  const edition = selectedLaravel();
+  localStorage.setItem("phlo.laravelEdition", edition.key);
+  laravelDialog.close();
+  await openTerminal({ kind: edition.kind, account: activeLaravel.account, target: activeLaravel.target });
+});
+
+function openApp(account, target) {
+  const site = siteByAccount(account);
+  const root = target === "public_html" ? site.publicHtml : site.subdomains.find((item) => item.name === target);
+  if (!root) return;
+  activeAccount = account;
+  activeAppTarget = target;
+  appError.textContent = "";
+  document.querySelector("#app-site").textContent = `${root.host} → 127.0.0.1`;
+  appPort.value = root.appPort || "";
+  appDialog.showModal();
+  appPort.focus();
 }
 
 function renderPreview() {
@@ -1573,6 +1694,26 @@ customHost.addEventListener("input", renderPreview);
 document.querySelector("#php-cancel").addEventListener("click", () => phpDialog.close());
 document.querySelector("#host-cancel").addEventListener("click", () => hostDialog.close());
 document.querySelector("#path-cancel").addEventListener("click", () => pathDialog.close());
+
+document.querySelector("#app-cancel").addEventListener("click", () => appDialog.close());
+
+document.querySelector("#app-apply").addEventListener("click", async () => {
+  appError.textContent = "";
+  const text = appPort.value.trim();
+  const port = text === "" ? 0 : Number(text);
+  if (!Number.isInteger(port)) {
+    appError.textContent = "Enter a whole number from 1024 to 65535, or leave it empty.";
+    return;
+  }
+  try {
+    const data = await api("PUT", `/api/sites/${activeAccount}/roots/${activeAppTarget}/app`, { port });
+    appDialog.close();
+    await refresh();
+    showBanner(data.warning || (port ? "Proxy saved. Start the app in the project Terminal." : "PHP serves this folder again."), "info");
+  } catch (err) {
+    appError.textContent = err.message;
+  }
+});
 
 document.querySelector("#path-apply").addEventListener("click", async () => {
   pathError.textContent = "";

@@ -18,6 +18,9 @@ type Toolchain struct {
 	Dirs   []string
 	Env    []EnvVar
 	Banner []string
+	// Run is one command line the shell runs once it is set up, such as laravel new app --go.
+	// The shell stays open afterwards. Phlo builds it; it never comes from the browser.
+	Run string
 }
 
 // Environ returns base with Dirs in front of PATH and Env set.
@@ -55,38 +58,61 @@ func (t Toolchain) Environ(base []string) []string {
 }
 
 // WindowsProjectScript is a cmd file that puts the folder's PHP first on PATH, then the toolchains.
+// An empty phpDir leaves PHP out, for a Go or Rust project.
 func WindowsProjectScript(workDir, phpDir, ini, version string, tools Toolchain) string {
-	dirs := append([]string{phpDir}, tools.Dirs...)
+	dirs := tools.Dirs
+	if phpDir != "" {
+		dirs = append([]string{phpDir}, tools.Dirs...)
+	}
 	var b strings.Builder
 	b.WriteString("@echo off\r\n")
 	fmt.Fprintf(&b, "set \"PATH=%s;%%PATH%%\"\r\n", strings.Join(dirs, ";"))
-	fmt.Fprintf(&b, "set \"PHPRC=%s\"\r\n", ini)
+	if phpDir != "" {
+		fmt.Fprintf(&b, "set \"PHPRC=%s\"\r\n", ini)
+	}
 	for _, item := range tools.Env {
 		fmt.Fprintf(&b, "set \"%s=%s\"\r\n", item.Name, item.Value)
 	}
 	fmt.Fprintf(&b, "cd /d \"%s\"\r\n", workDir)
-	fmt.Fprintf(&b, "echo Phlo PHP %s\r\n", version)
+	if phpDir != "" {
+		fmt.Fprintf(&b, "echo Phlo PHP %s\r\n", version)
+	}
 	for _, line := range tools.Banner {
 		fmt.Fprintf(&b, "echo %s\r\n", line)
+	}
+	if tools.Run != "" {
+		b.WriteString(tools.Run + "\r\n")
 	}
 	return b.String()
 }
 
 // UnixProjectCommand opens a shell with the folder's PHP first on PATH, then the toolchains.
+// An empty phpDir leaves PHP out, for a Go or Rust project.
 func UnixProjectCommand(phpDir, ini, version string, tools Toolchain) []string {
 	var b strings.Builder
 	b.WriteString("export PATH=")
-	for _, dir := range append([]string{phpDir}, tools.Dirs...) {
+	dirs := tools.Dirs
+	if phpDir != "" {
+		dirs = append([]string{phpDir}, tools.Dirs...)
+	}
+	for _, dir := range dirs {
 		b.WriteString(strconv.Quote(dir) + ":")
 	}
 	b.WriteString("\"$PATH\"; ")
-	fmt.Fprintf(&b, "export PHPRC=%s; ", strconv.Quote(ini))
+	if phpDir != "" {
+		fmt.Fprintf(&b, "export PHPRC=%s; ", strconv.Quote(ini))
+	}
 	for _, item := range tools.Env {
 		fmt.Fprintf(&b, "export %s=%s; ", item.Name, strconv.Quote(item.Value))
 	}
-	fmt.Fprintf(&b, "echo %s; ", strconv.Quote("Phlo PHP "+version))
+	if phpDir != "" {
+		fmt.Fprintf(&b, "echo %s; ", strconv.Quote("Phlo PHP "+version))
+	}
 	for _, line := range tools.Banner {
 		fmt.Fprintf(&b, "echo %s; ", strconv.Quote(line))
+	}
+	if tools.Run != "" {
+		b.WriteString(tools.Run + "; ")
 	}
 	b.WriteString("exec \"${SHELL:-bash}\" -i")
 	return []string{"bash", "-c", b.String()}

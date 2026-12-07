@@ -37,6 +37,20 @@ type Root struct {
 	PHPPath      string `json:"phpPath,omitempty"`
 	// Path is empty for this folder, or public_html / another subdomain name when shared.
 	Path string `json:"path,omitempty"`
+	// AppPort is the 127.0.0.1 port of a Go, Rust, or other app Nginx proxies this host to.
+	// Zero means PHP serves the folder.
+	AppPort int `json:"appPort,omitempty"`
+}
+
+// MinAppPort is the lowest port a project app may use.
+const MinAppPort = 1024
+
+// ValidateAppPort accepts 0 (no app) or a port from 1024 to 65535.
+func ValidateAppPort(port int) error {
+	if port != 0 && (port < MinAppPort || port > 65535) {
+		return errs.New("app port must be between 1024 and 65535")
+	}
+	return nil
 }
 
 // Site is one home/{account} directory.
@@ -154,6 +168,11 @@ func readAccount(home, account string, opt Options) (Site, bool, error) {
 			return Site{}, false, fmt.Errorf("account %s: %w", account, err)
 		}
 	}
+	for target, port := range meta.App {
+		if err := ValidateAppPort(port); err != nil {
+			return Site{}, false, fmt.Errorf("account %s app %s: %w", account, target, err)
+		}
+	}
 	eff := custom
 	if eff == "" {
 		eff = DefaultHost(account, opt.TLD)
@@ -175,6 +194,7 @@ func readAccount(home, account string, opt Options) (Site, bool, error) {
 			Host:         eff,
 			PHP:          version,
 			PHPSource:    source,
+			AppPort:      meta.App[PublicRoot],
 		}
 		found = true
 	}
@@ -207,6 +227,7 @@ func readAccount(home, account string, opt Options) (Site, bool, error) {
 			PHP:          version,
 			PHPSource:    source,
 			Path:         pathTarget,
+			AppPort:      meta.App[name],
 		})
 		found = true
 	}

@@ -155,6 +155,12 @@ func (l Layout) NPMPrefix() string    { return filepath.Join(l.Var(), "npm-globa
 func (l Layout) DockerConfig() string { return filepath.Join(l.Var(), "docker") }
 func (l Layout) Shims() string        { return filepath.Join(l.Var(), "shims") }
 
+// GoPath is GOPATH for the project Terminal: module cache and go install output.
+func (l Layout) GoPath() string { return filepath.Join(l.Var(), "go") }
+
+// CargoHome is CARGO_HOME for the project Terminal: crate registry and cargo install output.
+func (l Layout) CargoHome() string { return filepath.Join(l.Var(), "cargo") }
+
 // NonASCIIPart returns the first folder name in path with a character outside ASCII, or "".
 func NonASCIIPart(path string) string {
 	for _, part := range strings.FieldsFunc(path, func(r rune) bool { return r == '/' || r == '\\' }) {

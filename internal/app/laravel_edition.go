@@ -1,0 +1,111 @@
+package app
+
+import (
+	"os"
+	"os/exec"
+	"path/filepath"
+	"runtime"
+	"strings"
+
+	"phlo/internal/errs"
+	phloruntime "phlo/internal/runtime"
+	"phlo/internal/site"
+	"phlo/internal/terminal"
+)
+
+// laravelEdition is one of the Laravel for Go and Laravel for Rust beta frameworks. Laravel for PHP
+// keeps its own Composer flow (laravelCommand).
+type laravelEdition struct {
+	Key   string
+	Label string
+	Flag  string
+	// Tool is the toolchain kind and Check the program that proves a system install.
+	Tool  string
+	Check string
+	// Min is the oldest compiler the framework supports.
+	Min string
+}
+
+var laravelEditions = map[string]laravelEdition{
+	"go":   {Key: "go", Label: "Laravel for Go", Flag: "--go", Tool: "go", Check: "go", Min: "1.27"},
+	"rust": {Key: "rust", Label: "Laravel for Rust", Flag: "--rust", Tool: "rust", Check: "cargo", Min: "1.99"},
+}
+
+// lookPath finds a program on the PATH Phlo itself runs with. Tests replace it.
+var lookPath = exec.LookPath
+
+// hasTool reports whether kind is installed under runtime/ or the program is on the system PATH.
+func (a *App) hasTool(kind, program string) bool {
+	if _, _, err := a.toolExe(kind); err == nil {
+		return true
+	}
+	_, err := lookPath(program)
+	return err == nil
+}
+
+// laravelAppName is the folder `laravel new` creates inside the project folder. The CLI accepts a
+// letter first, then letters, digits, hyphens, and underscores.
+func laravelAppName(account, target string) string {
+	name := account
+	if target != site.PublicRoot && target != "" {
+		name = target
+	}
+	var b strings.Builder
+	for _, r := range strings.ToLower(name) {
+		switch {
+		case r >= 'a' && r <= 'z', r >= '0' && r <= '9', r == '-', r == '_':
+			b.WriteRune(r)
+		default:
+			b.WriteByte('-')
+		}
+	}
+	out := b.String()
+	if out == "" || out[0] < 'a' || out[0] > 'z' {
+		out = "app-" + out
+	}
+	return strings.TrimRight(out, "-")
+}
+
+// laravelEditionShell prepares the Terminal that creates a Laravel for Go or Rust app with
+// `laravel new {name} --go|--rust`. The CLI makes a new folder, so the app lands in
+// {project folder}/{name}, and the shell moves into it for `laravel dev`.
+func (a *App) laravelEditionShell(edition laravelEdition, dir, account, target string) ([]string, string, error) {
+	var missing []string
+	for _, item := range []struct{ kind, program string }{
+		{edition.Tool, edition.Check}, {"node", "node"}, {"laravel", "laravel"},
+	} {
+		if !a.hasTool(item.kind, item.program) {
+			missing = append(missing, phloruntime.ToolLabel(item.kind))
+		}
+	}
+	if len(missing) > 0 {
+		return nil, "", errs.New(edition.Label + " needs " + strings.Join(missing, ", ") + ". Download the missing toolchains under Settings, Toolchains.")
+	}
+	if version, _, err := a.toolExe(edition.Tool); err == nil && phloruntime.CompareVersions(version, edition.Min) < 0 {
+		return nil, "", errs.New(edition.Label + " needs " + phloruntime.ToolLabel(edition.Tool) + " " + edition.Min + " or newer. The selected build is " + version + ".")
+	}
+	if _, err := lookPath("git"); err != nil {
+		return nil, "", errs.New(edition.Label + " needs Git, and Phlo does not install it. Install Git, then open this Terminal again.")
+	}
+	name := laravelAppName(account, target)
+	if _, err := os.Stat(filepath.Join(dir, name)); err == nil {
+		return nil, "", errs.New("the folder " + name + " already exists in this project. Move or delete it first.")
+	}
+	tools := a.toolchains(false)
+	tools.Banner = append(tools.Banner,
+		"Creating "+edition.Label+" app "+name+" in this folder",
+		"When it finishes run laravel dev. Then use the App button on the project card with port 8000.")
+	tools.Run = "laravel new " + name + " " + edition.Flag + " && cd " + name
+
+	if runtime.GOOS != "windows" {
+		return terminal.UnixProjectCommand("", "", "", tools), name, nil
+	}
+	if err := os.MkdirAll(a.Layout.Run(), 0o755); err != nil {
+		return nil, "", err
+	}
+	script := filepath.Join(a.Layout.Run(), "laravel-"+edition.Key+"-"+shellToken(account)+"-"+shellToken(target)+".cmd")
+	if err := os.WriteFile(script, []byte(terminal.WindowsProjectScript(dir, "", "", "", tools)), 0o644); err != nil {
+		return nil, "", err
+	}
+	return []string{script}, name, nil
+}

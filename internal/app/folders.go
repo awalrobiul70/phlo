@@ -256,6 +256,9 @@ func (a *App) checkProjects(dir string) error {
 			roots = append(roots, *item.PublicHTML)
 		}
 		for _, root := range roots {
+			if root.AppPort != 0 {
+				continue
+			}
 			if _, err := phloruntime.ResolvePHP(a.Manifest, a.Layout, root.PHP, runtime.GOOS, runtime.GOARCH); err != nil {
 				return errs.New(fmt.Sprintf("%s in %s uses PHP %s, which is not installed. Download PHP %s first.", root.Host, dir, root.PHP, root.PHP))
 			}

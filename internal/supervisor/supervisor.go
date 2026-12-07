@@ -199,11 +199,13 @@ func (s *Supervisor) scan() ([]site.Site, error) {
 func (s *Supervisor) phpJobs(sites []site.Site) ([]phpJob, error) {
 	versions := map[string]struct{}{}
 	for _, item := range sites {
-		if item.PublicHTML != nil {
+		if item.PublicHTML != nil && item.PublicHTML.AppPort == 0 {
 			versions[item.PublicHTML.PHP] = struct{}{}
 		}
 		for _, sub := range item.Subdomains {
-			versions[sub.PHP] = struct{}{}
+			if sub.AppPort == 0 {
+				versions[sub.PHP] = struct{}{}
+			}
 		}
 	}
 	if phpmyadmin.Installed(s.Layout.PHPMyAdminDir()) {
@@ -429,6 +431,14 @@ func (s *Supervisor) phpMyAdminBlock() (nginx.Block, error) {
 func blocksFor(sites []site.Site) ([]nginx.Block, error) {
 	var blocks []nginx.Block
 	add := func(root site.Root) error {
+		if root.AppPort != 0 {
+			blocks = append(blocks, nginx.Block{
+				ServerName: root.Host,
+				Root:       root.DocumentRoot,
+				ProxyPort:  root.AppPort,
+			})
+			return nil
+		}
 		port, err := php.Port(root.PHP)
 		if err != nil {
 			return err

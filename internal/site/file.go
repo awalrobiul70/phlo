@@ -13,6 +13,8 @@ type file struct {
 	Host  string            `json:"host,omitempty"`
 	PHP   phpFile           `json:"php,omitempty"`
 	Paths map[string]string `json:"paths,omitempty"`
+	// App maps public_html or a subdomain name to the loopback port of an app Nginx proxies to.
+	App map[string]int `json:"app,omitempty"`
 }
 
 type phpFile struct {
@@ -41,7 +43,7 @@ func load(path string) (file, error) {
 }
 
 func store(path string, meta file) error {
-	if meta.Host == "" && meta.PHP.PublicHTML == "" && len(meta.PHP.Subdomains) == 0 && len(meta.Paths) == 0 {
+	if meta.Host == "" && meta.PHP.PublicHTML == "" && len(meta.PHP.Subdomains) == 0 && len(meta.Paths) == 0 && len(meta.App) == 0 {
 		err := os.Remove(path)
 		if errors.Is(err, os.ErrNotExist) {
 			return nil
@@ -117,6 +119,27 @@ func UpdatePath(siteFile, subdomain, pathTarget string) error {
 	}
 	if len(meta.Paths) == 0 {
 		meta.Paths = nil
+	}
+	return store(siteFile, meta)
+}
+
+// UpdateApp sets the loopback port Nginx proxies public_html or a subdomain to.
+// Port 0 clears it, and the root is served by PHP again.
+func UpdateApp(siteFile, target string, port int) error {
+	meta, err := load(siteFile)
+	if err != nil {
+		return err
+	}
+	if port == 0 {
+		delete(meta.App, target)
+	} else {
+		if meta.App == nil {
+			meta.App = map[string]int{}
+		}
+		meta.App[target] = port
+	}
+	if len(meta.App) == 0 {
+		meta.App = nil
 	}
 	return store(siteFile, meta)
 }

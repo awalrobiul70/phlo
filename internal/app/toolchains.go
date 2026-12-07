@@ -50,7 +50,7 @@ func (a *App) clientTerminal(kind string) (string, string, []string, error) {
 // passes false so an installed tool still runs.
 func (a *App) toolchains(limitPath bool) terminal.Toolchain {
 	var out terminal.Toolchain
-	for _, kind := range []string{"node", "python", "java", "gcc", "docker", "compose"} {
+	for _, kind := range []string{"node", "python", "java", "gcc", "go", "rust", "laravel", "docker", "compose"} {
 		if limitPath && !a.Config.ToolOnPath(kind) {
 			continue
 		}
@@ -99,6 +99,25 @@ func (a *App) toolchains(limitPath bool) terminal.Toolchain {
 				line += " — add -static for an .exe that runs outside this Terminal"
 			}
 			out.Banner = append(out.Banner, line)
+		case "go":
+			gopath := a.Layout.GoPath()
+			_ = os.MkdirAll(filepath.Join(gopath, "bin"), 0o755)
+			out.Dirs = append(out.Dirs, filepath.Dir(exe), filepath.Join(gopath, "bin"))
+			out.Env = append(out.Env,
+				terminal.EnvVar{Name: "GOROOT", Value: phloruntime.ToolHome(exe)},
+				terminal.EnvVar{Name: "GOPATH", Value: gopath},
+				terminal.EnvVar{Name: "GOCACHE", Value: a.Layout.Cache("go-build")},
+			)
+			out.Banner = append(out.Banner, "Go "+version)
+		case "rust":
+			cargo := a.Layout.CargoHome()
+			_ = os.MkdirAll(filepath.Join(cargo, "bin"), 0o755)
+			out.Dirs = append(out.Dirs, filepath.Dir(exe), filepath.Join(cargo, "bin"))
+			out.Env = append(out.Env, terminal.EnvVar{Name: "CARGO_HOME", Value: cargo})
+			out.Banner = append(out.Banner, "Rust "+version)
+		case "laravel":
+			out.Dirs = append(out.Dirs, filepath.Dir(exe))
+			out.Banner = append(out.Banner, "Laravel CLI "+version)
 		case "docker":
 			out.Dirs = append(out.Dirs, filepath.Dir(exe))
 			_ = a.ensureDockerConfig()
@@ -181,6 +200,22 @@ func (a *App) ToolCommand(name string) (string, []string, []string, error) {
 			return "", nil, nil, errs.New(name + " is not installed next to GCC")
 		}
 		return bin, nil, env, nil
+	case "go":
+		_, exe, err := a.toolExe("go")
+		return exe, nil, env, err
+	case "cargo", "rustc":
+		_, exe, err := a.toolExe("rust")
+		if err != nil {
+			return "", nil, nil, err
+		}
+		bin := phloruntime.FindSibling(exe, name+".exe", name)
+		if bin == "" {
+			return "", nil, nil, errs.New(name + " is not installed next to Rust")
+		}
+		return bin, nil, env, nil
+	case "laravel":
+		_, exe, err := a.toolExe("laravel")
+		return exe, nil, env, err
 	case "docker":
 		_, exe, err := a.toolExe("docker")
 		if err != nil {
@@ -271,6 +306,25 @@ func dockerHint(goos, output string) string {
 		return "No Docker engine is running. Start it with sudo systemctl start docker."
 	}
 	return "The engine did not answer. Restart Docker Desktop or dockerd and check again."
+}
+
+// toolNote is the hint under a toolchain row for the Laravel for Go and Rust toolchains.
+func toolNote(kind string, installed bool, goos string) string {
+	switch kind {
+	case "go":
+		return "Laravel for Go needs Go 1.27 or newer, plus Node.js and Git."
+	case "rust":
+		if goos == "windows" {
+			return "Laravel for Rust needs Rust 1.99 or newer. Phlo's Rust is the GNU build and links without Visual Studio. Crates that compile C code need C++ (GCC) on the PATH."
+		}
+		return "Laravel for Rust needs Rust 1.99 or newer and a system C compiler (cc)."
+	case "laravel":
+		if goos != "windows" && !installed {
+			return "Laravel ships its Linux CLI as a .tar.xz, which Phlo does not unpack. Install it from laravel.com/docs/installation, or put the laravel file in runtime/laravel/{version}/."
+		}
+		return "laravel new --go or --rust creates a project. laravel dev runs it on 127.0.0.1; add that port to the project with the App button."
+	}
+	return ""
 }
 
 func gccNote(installed bool, goos, system string) string {

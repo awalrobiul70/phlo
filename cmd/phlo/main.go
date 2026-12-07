@@ -81,7 +81,7 @@ func run(application *app.App, args []string, openDash bool) error {
 		return runComposer(application, args[1:])
 	case "mysql":
 		return runMySQL(application, args[1:])
-	case "psql", "mongosh", "node", "npm", "npx", "python", "pip", "java", "javac", "gcc", "g++", "docker":
+	case "psql", "mongosh", "node", "npm", "npx", "python", "pip", "java", "javac", "gcc", "g++", "go", "cargo", "rustc", "laravel", "docker":
 		return runTool(application, args[0], args[1:])
 	default:
 		usage()
@@ -353,6 +353,9 @@ Usage:
   phlo [--root path] python|pip [args]
   phlo [--root path] java|javac [args]
   phlo [--root path] gcc|g++ [args]
+  phlo [--root path] go [args]
+  phlo [--root path] cargo|rustc [args]
+  phlo [--root path] laravel [args]
   phlo [--root path] docker [args]
 
 Running phlo with no command starts Phlo and opens the dashboard.

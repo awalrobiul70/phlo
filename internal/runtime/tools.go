@@ -29,6 +29,9 @@ var toolSpecs = []ToolSpec{
 	{Kind: "python", Label: "Python", Toolchain: true, Names: []string{"python.exe", "bin/python3", "bin/python", "python3"}},
 	{Kind: "java", Label: "Java", Toolchain: true, Names: []string{"bin/java.exe", "bin/java"}},
 	{Kind: "gcc", Label: "C++ (GCC)", Toolchain: true, Names: []string{"bin/g++.exe", "bin/g++", "bin/gcc.exe", "bin/gcc"}},
+	{Kind: "go", Label: "Go", Toolchain: true, Names: []string{"bin/go.exe", "bin/go"}},
+	{Kind: "rust", Label: "Rust", Toolchain: true, Names: []string{"bin/cargo.exe", "bin/cargo"}},
+	{Kind: "laravel", Label: "Laravel CLI", Toolchain: true, Names: []string{"laravel.exe", "laravel", "bin/laravel.exe", "bin/laravel"}},
 	{Kind: "docker", Label: "Docker CLI", Toolchain: true, Names: []string{"docker.exe", "docker", "bin/docker.exe", "bin/docker"}},
 	{Kind: "compose", Label: "Docker Compose", Toolchain: true, Names: []string{"docker-compose.exe", "docker-compose"}},
 }

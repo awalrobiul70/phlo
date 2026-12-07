@@ -432,6 +432,85 @@ func (a *App) SetSubdomainPath(account, subdomain, pathTarget string) (string, e
 	return "", nil
 }
 
+// SetAppPort makes Nginx proxy public_html or a subdomain to a Go or Rust app on 127.0.0.1:port.
+// Port 0 puts PHP back. Phlo does not start the app; the project Terminal runs it.
+func (a *App) SetAppPort(account, target string, port int) (string, error) {
+	a.mu.Lock()
+	defer a.mu.Unlock()
+	if err := site.ValidateAppPort(port); err != nil {
+		return "", err
+	}
+	sites, err := a.listSites()
+	if err != nil {
+		return "", err
+	}
+	current, ok := findSite(sites, account)
+	if !ok {
+		return "", errs.New("account not found")
+	}
+	if target == site.PublicRoot {
+		if current.PublicHTML == nil {
+			return "", errs.New("public_html not found")
+		}
+	} else if !hasSubdomain(current, target) {
+		return "", errs.New("subdomain not found")
+	}
+	if port != 0 {
+		if name, taken := a.reservedPorts()[port]; taken {
+			return "", errs.New(fmt.Sprintf("port %d is used by %s", port, name))
+		}
+		if host := appPortHost(sites, account, target, port); host != "" {
+			return "", errs.New(fmt.Sprintf("port %d is already the app port of %s", port, host))
+		}
+	}
+	if err := site.UpdateApp(a.Layout.SiteFile(account), target, port); err != nil {
+		return "", err
+	}
+	if a.Supervisor.Running() {
+		if err := a.Supervisor.Reload(); err != nil {
+			return "", err
+		}
+	}
+	return "", nil
+}
+
+// reservedPorts maps every port Phlo or its services use to a name. PHP pools use 9000 to 9099.
+func (a *App) reservedPorts() map[int]string {
+	cfg := a.Config
+	ports := map[int]string{
+		cfg.HTTPPort:                "Nginx",
+		cfg.SSLListenPort():         "Nginx HTTPS",
+		cfg.DashboardPort:           "the dashboard",
+		cfg.MySQLListenPort():       "MariaDB",
+		cfg.RedisListenPort():       "Redis",
+		cfg.MemcachedListenPort():   "Memcached",
+		cfg.MailpitSMTPListenPort(): "Mailpit SMTP",
+		cfg.MailpitUIListenPort():   "Mailpit",
+		cfg.MongoDBListenPort():     "MongoDB",
+		cfg.PostgresListenPort():    "PostgreSQL",
+	}
+	for port := 9000; port < 9100; port++ {
+		ports[port] = "a PHP pool"
+	}
+	return ports
+}
+
+// appPortHost returns the host of another folder that already proxies to port, or "".
+func appPortHost(sites []site.Site, account, target string, port int) string {
+	for _, item := range sites {
+		roots := append([]site.Root(nil), item.Subdomains...)
+		if item.PublicHTML != nil {
+			roots = append(roots, *item.PublicHTML)
+		}
+		for _, root := range roots {
+			if root.AppPort == port && !(item.Account == account && root.Name == target) {
+				return root.Host
+			}
+		}
+	}
+	return ""
+}
+
 func (a *App) SetPHP(account, target, version string) (string, error) {
 	a.mu.Lock()
 	defer a.mu.Unlock()
@@ -996,6 +1075,20 @@ func (a *App) OpenTerminal(kind, account, target string) (string, error) {
 			return "", err
 		}
 		return "", terminal.Open("Laravel "+title, dir, command, laravel.Env(ini))
+	case "laravel-go", "laravel-rust":
+		if err := a.CheckRoot(); err != nil {
+			return "", err
+		}
+		edition := laravelEditions[strings.TrimPrefix(kind, "laravel-")]
+		dir, title, _, err := a.projectDir(account, target)
+		if err != nil {
+			return "", err
+		}
+		command, _, err := a.laravelEditionShell(edition, dir, account, target)
+		if err != nil {
+			return "", err
+		}
+		return "", terminal.Open(edition.Label+" "+title, dir, command, nil)
 	default:
 		return "", errs.New("unknown terminal")
 	}
@@ -1764,6 +1857,9 @@ func (a *App) toolViews() []api.Tool {
 				system, _ = exec.LookPath("g++")
 			}
 			view.Note = gccNote(view.Path != "", goos, system)
+		}
+		if note := toolNote(spec.Kind, view.Path != "", goos); note != "" {
+			view.Note = note
 		}
 		views = append(views, view)
 	}

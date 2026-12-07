@@ -853,7 +853,14 @@ legend {
   color: var(--muted);
 }
 
-#php-versions { display: grid; gap: 0.4rem; }
+#php-versions, #laravel-editions { display: grid; gap: 0.4rem; }
+
+.choice-text { display: grid; gap: 0.15rem; }
+.choice-text .hint { margin: 0; }
+
+.project-filter { margin: 0 0 1rem; }
+.project-filter input { width: 100%; }
+.project-filter .hint { margin: 0.35rem 0 0; min-height: 1.2em; }
 
 .choice {
   display: flex;

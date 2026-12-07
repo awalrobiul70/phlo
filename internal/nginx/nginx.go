@@ -17,10 +17,13 @@ var (
 
 // Block is one virtual host. A private block (phpMyAdmin) only listens on 127.0.0.1.
 // ErrorLog, when set, is that project's Nginx log and the PHP error_log for its requests.
+// A block with ProxyPort set sends every request to the app on 127.0.0.1:ProxyPort (a Go or Rust
+// project) instead of PHP, and needs no FastCGI address.
 type Block struct {
 	ServerName string
 	Root       string
 	FastCGI    string
+	ProxyPort  int
 	Private    bool
 	ErrorLog   string
 }
@@ -105,6 +108,12 @@ func Generate(in Input) (string, error) {
 			b.WriteString("    " + line + "\n")
 		}
 	}
+	for _, block := range in.Blocks {
+		if block.ProxyPort != 0 {
+			b.WriteString("    map $http_upgrade $phlo_connection_upgrade {\n        default upgrade;\n        '' close;\n    }\n")
+			break
+		}
+	}
 	b.WriteString("    server {\n")
 	if err := writeListen(&b, in, true, false); err != nil {
 		return "", err
@@ -165,7 +174,11 @@ func writeServer(b *strings.Builder, in Input, block Block) error {
 	if !hostRe.MatchString(block.ServerName) {
 		return fmt.Errorf("invalid server name %s", block.ServerName)
 	}
-	if !bindRe.MatchString(block.FastCGI) {
+	if block.ProxyPort != 0 {
+		if block.ProxyPort < 1 || block.ProxyPort > 65535 {
+			return fmt.Errorf("invalid app port %d", block.ProxyPort)
+		}
+	} else if !bindRe.MatchString(block.FastCGI) {
 		return fmt.Errorf("invalid fastcgi address %s", block.FastCGI)
 	}
 	root, err := quote(block.Root)
@@ -187,6 +200,14 @@ func writeServer(b *strings.Builder, in Input, block Block) error {
 	if block.Private {
 		b.WriteString("        client_max_body_size 64m;\n")
 		b.WriteString("        location ~ ^/(libraries|setup|templates|tmp|vendor|config\\.inc\\.php|\\.user\\.ini) {\n            deny all;\n        }\n")
+	}
+	if block.ProxyPort != 0 {
+		fmt.Fprintf(b, "        location / {\n            proxy_pass http://127.0.0.1:%d;\n", block.ProxyPort)
+		for _, line := range proxyParams {
+			fmt.Fprintf(b, "            %s;\n", line)
+		}
+		b.WriteString("        }\n    }\n")
+		return nil
 	}
 	b.WriteString("        location / {\n            try_files $uri $uri/ /index.php?$query_string;\n        }\n")
 	fmt.Fprintf(b, "        location ~ \\.php$ {\n            try_files $uri =404;\n            fastcgi_pass %s;\n            fastcgi_index index.php;\n            fastcgi_read_timeout 300s;\n", block.FastCGI)
@@ -211,6 +232,18 @@ func quote(path string) (string, error) {
 		return "", fmt.Errorf("unsupported path %q", path)
 	}
 	return strconv.Quote(filepath.ToSlash(path)), nil
+}
+
+// proxyParams keep the original host and scheme for the app and let Vite's WebSocket through.
+var proxyParams = []string{
+	"proxy_http_version 1.1",
+	"proxy_set_header Host $host",
+	"proxy_set_header X-Real-IP $remote_addr",
+	"proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for",
+	"proxy_set_header X-Forwarded-Proto $scheme",
+	"proxy_set_header Upgrade $http_upgrade",
+	"proxy_set_header Connection $phlo_connection_upgrade",
+	"proxy_read_timeout 300s",
 }
 
 var fastcgiParams = []string{
