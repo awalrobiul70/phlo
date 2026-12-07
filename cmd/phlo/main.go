@@ -81,7 +81,7 @@ func run(application *app.App, args []string, openDash bool) error {
 		return runComposer(application, args[1:])
 	case "mysql":
 		return runMySQL(application, args[1:])
-	case "psql", "mongosh", "node", "npm", "npx", "python", "pip", "java", "javac", "gcc", "g++", "go", "cargo", "rustc", "laravel", "docker":
+	case "git", "psql", "mongosh", "node", "npm", "npx", "python", "pip", "java", "javac", "gcc", "g++", "go", "cargo", "rustc", "laravel", "docker":
 		return runTool(application, args[0], args[1:])
 	default:
 		usage()
@@ -347,6 +347,7 @@ Usage:
   phlo [--root path] php [args]
   phlo [--root path] composer [args]
   phlo [--root path] mysql [args]
+  phlo [--root path] git [args]
   phlo [--root path] psql [args]
   phlo [--root path] mongosh [args]
   phlo [--root path] node|npm|npx [args]

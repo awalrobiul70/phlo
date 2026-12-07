@@ -152,7 +152,7 @@ On Windows, Cron uses Cronical. If the Cron card says it is not installed, press
 
 **Terminal** on a project opens a shell in that folder. `php` there is the PHP selected for that folder, so `php artisan` uses that version. When Composer is downloaded under **Runtimes**, `composer` also works in that Terminal and uses the same PHP with Phlo's `runtime/composer/composer.phar`.
 
-**Settings → Toolchains** can put Node.js, Python, Java, C++, and the Docker command on that same Terminal. On Windows, a C++ program built in that Terminal runs there; add `-static` if the `.exe` should run outside it. On Linux, C++ uses the compiler from your distribution (`sudo apt install build-essential`).
+**Settings → Toolchains** can put Git, Node.js, Python, Java, C++, and the Docker command on that same Terminal. On Windows, Phlo's Git (MinGit) keeps its settings in `var/git/gitconfig` and never reads or changes a Git installed on this PC; set your name once with `git config --global user.name "Your Name"` in that Terminal. **Runtimes → Git** and **Runtimes → Composer** have **Check for update**, which finds the newest release online, verifies its checksum, installs it, and keeps the older one. On Windows, a C++ program built in that Terminal runs there; add `-static` if the `.exe` should run outside it. On Linux, C++ uses the compiler from your distribution (`sudo apt install build-essential`).
 
 ## Commands
 
@@ -168,6 +168,7 @@ bin\phlo.exe composer --version
 bin\phlo.exe mysql
 bin\phlo.exe psql
 bin\phlo.exe mongosh
+bin\phlo.exe git --version
 bin\phlo.exe node -v
 bin\phlo.exe python -V
 bin\phlo.exe java -version

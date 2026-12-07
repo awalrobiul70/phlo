@@ -180,3 +180,15 @@ type Component struct {
 	Installed    bool   `json:"installed"`
 	Downloadable bool   `json:"downloadable"`
 }
+
+// UpdateCheck is what asking the vendor for the newest Git or Composer found.
+type UpdateCheck struct {
+	Component string `json:"component"`
+	Label     string `json:"label"`
+	// Installed is the version in use, empty when none is installed.
+	Installed string `json:"installed,omitempty"`
+	Latest    string `json:"latest"`
+	// Available is true when Latest is newer than Installed, or nothing is installed yet.
+	Available bool   `json:"available"`
+	Message   string `json:"message"`
+}

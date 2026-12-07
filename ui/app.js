@@ -844,7 +844,7 @@ function runtimeCategories() {
   }
   if (rt.composer) {
     const composer = rt.composer;
-    add("composer", "Composer", "Works in a project's Terminal and uses the PHP selected for that folder.", [["Composer", composer.version, composer.installed, composer.downloadable, "composer", ""]]);
+    add("composer", "Composer", "Works in a project's Terminal and uses the PHP selected for that folder. Check for update asks getcomposer.org for the newest release and keeps the older composer.phar beside it.", [["Composer", composer.version, composer.installed, composer.downloadable, "composer", ""]]);
   }
   add("redis", "Redis", "Which version runs is chosen in Settings.", builds("Redis", "redis", rt.redisVersions));
   add("memcached", "Memcached", "Which version runs is chosen in Settings.", builds("Memcached", "memcached", rt.memcachedVersions));
@@ -855,9 +855,61 @@ function runtimeCategories() {
   add("ngrok", "ngrok", "Share opens one tunnel for one project.", builds("ngrok", "ngrok", rt.ngrokVersions));
   for (const tool of rt.tools || []) {
     const settings = configFiles[tool.kind] ? tool.kind : "";
-    add(tool.kind, tool.label, tool.toolchain ? "Goes on the project Terminal PATH when it is switched on in Settings, Toolchains." : "", builds(tool.label, tool.kind, tool.versions, settings));
+    const hint = tool.kind === "git" ? tool.note : tool.toolchain ? "Goes on the project Terminal PATH when it is switched on in Settings, Toolchains." : "";
+    add(tool.kind, tool.label, hint, builds(tool.label, tool.kind, tool.versions, settings));
   }
   return list;
+}
+
+// updateChecks keeps the last answer per component, because every refresh redraws the Runtimes page.
+const updateChecks = {};
+const updatableRuntimes = new Set(["git", "composer"]);
+
+// updatePanel asks the vendor (getcomposer.org, Git for Windows) for its newest release. Update
+// downloads it, verifies the SHA-256, and keeps the older build on disk.
+function updatePanel(component, label) {
+  const panel = el("div", undefined, "update-panel");
+  const status = el("span", undefined, "hint");
+  const actions = el("span", undefined, "runtime-actions");
+  const check = updateChecks[component];
+  status.textContent = check ? check.message : `Ask the ${label} release page for the newest version.`;
+  const checkButton = el("button", "Check for update", "secondary");
+  checkButton.type = "button";
+  actions.append(checkButton);
+  checkButton.addEventListener("click", async () => {
+    checkButton.disabled = true;
+    status.textContent = `Checking ${label}…`;
+    try {
+      updateChecks[component] = await api("GET", `/api/runtime/update?component=${component}`);
+      renderRuntimes();
+    } catch (err) {
+      delete updateChecks[component];
+      status.textContent = err.message;
+      checkButton.disabled = false;
+    }
+  });
+  if (check && check.available) {
+    const updateButton = el("button", check.installed ? `Update to ${check.latest}` : `Install ${check.latest}`);
+    updateButton.type = "button";
+    updateButton.addEventListener("click", async () => {
+      updateButton.disabled = true;
+      checkButton.disabled = true;
+      showBanner(`Downloading ${label} ${check.latest}…`, "info");
+      try {
+        const data = await api("POST", "/api/runtime/update", { component });
+        delete updateChecks[component];
+        await refresh();
+        showBanner(data.warning || `${label} ${check.latest} is installed.${check.installed ? " The older build is kept." : ""}`, "info");
+      } catch (err) {
+        showBanner(err.message, "error");
+        updateButton.disabled = false;
+        checkButton.disabled = false;
+      }
+    });
+    actions.append(updateButton);
+  }
+  panel.append(status, actions);
+  return panel;
 }
 
 function renderRuntimes() {
@@ -885,6 +937,7 @@ function renderRuntimes() {
   runtimesHintEl.textContent = current ? current.hint : "";
   runtimesHintEl.hidden = !current || !current.hint;
   runtimesEl.replaceChildren(...(current ? current.items.map((args) => componentRow(...args)) : []));
+  if (current && updatableRuntimes.has(current.id)) runtimesEl.append(updatePanel(current.id, current.label));
 }
 // configFiles are the settings files the Runtimes editors open, by API kind.
 const configFiles = { php: "php.ini", nginx: "nginx.conf", phpmyadmin: "config.inc.php", mariadb: "my.ini", postgres: "postgresql.conf", mongodb: "mongod.conf", cronical: "cronical.dat" };
@@ -1293,7 +1346,7 @@ function openPath(account, subdomain) {
 }
 
 // laravelEditions are the choices in the Laravel dialog. needs lists the toolchain kinds the
-// edition requires; Git is checked by Phlo when the Terminal opens.
+// edition requires; laravelNeeds adds Git and GCC where Windows needs them.
 const laravelEditions = [
   { key: "php", label: "Laravel for PHP", kind: "laravel", note: "Installs into this folder with Composer and this folder's PHP.", needs: [] },
   { key: "go", label: "Laravel for Go (beta)", kind: "laravel-go", note: "Go 1.27 or newer. Builds the app in this folder with laravel new --go. The folder must be empty.", needs: ["go", "node", "laravel"] },
@@ -1336,9 +1389,17 @@ function selectedLaravel() {
 
 // laravelNeeds adds C++ (GCC) to Laravel for Rust on Windows: Rust ships dlltool without the
 // assembler it calls, so crates such as getrandom and windows-sys only build with GCC's binutils.
+// Git is a Phlo download on Windows; Linux uses the Git from the distribution.
 function laravelNeeds(edition) {
-  const windows = Boolean(state.status && state.status.root && state.status.root.includes("\\"));
-  return edition.key === "rust" && windows ? [...edition.needs, "gcc"] : edition.needs;
+  const windows = isWindowsRoot();
+  const needs = [...edition.needs];
+  if (windows) needs.push("git");
+  if (edition.key === "rust" && windows) needs.push("gcc");
+  return needs;
+}
+
+function isWindowsRoot() {
+  return Boolean(state.status && state.status.root && state.status.root.includes("\\"));
 }
 
 // paintLaravelNote lists which toolchains the chosen edition still needs.
@@ -1352,7 +1413,8 @@ function paintLaravelNote() {
     const label = tool ? tool.label : kind;
     return tool && tool.selected.installed ? `${label} ${tool.selected.version}: installed` : `${label}: missing`;
   });
-  laravelNote.textContent = `${parts.join(" · ")}. Git must be installed on this PC. Download missing toolchains under Settings, Toolchains.`;
+  const gitNote = isWindowsRoot() ? "" : " Git must be installed on this PC.";
+  laravelNote.textContent = `${parts.join(" · ")}.${gitNote} Download missing toolchains under Settings, Toolchains.`;
 }
 
 document.querySelector("#laravel-cancel").addEventListener("click", () => laravelDialog.close());

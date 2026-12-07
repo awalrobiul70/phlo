@@ -50,7 +50,7 @@ func (a *App) clientTerminal(kind string) (string, string, []string, error) {
 // passes false so an installed tool still runs.
 func (a *App) toolchains(limitPath bool) terminal.Toolchain {
 	var out terminal.Toolchain
-	for _, kind := range []string{"node", "python", "java", "gcc", "go", "rust", "laravel", "docker", "compose"} {
+	for _, kind := range []string{"git", "node", "python", "java", "gcc", "go", "rust", "laravel", "docker", "compose"} {
 		if limitPath && !a.Config.ToolOnPath(kind) {
 			continue
 		}
@@ -65,6 +65,19 @@ func (a *App) toolchains(limitPath bool) terminal.Toolchain {
 			continue
 		}
 		switch kind {
+		case "git":
+			// Phlo's Git keeps its settings in var/git, so it never reads or changes the PC's own Git
+			// config. MinGit's system file includes the system file of an installed Git for Windows
+			// and names its credential manager, so the system level is off and the defaults it
+			// carried are seeded into the Phlo file instead.
+			config := a.Layout.GitConfig()
+			a.ensureGitConfig()
+			out.Dirs = append(out.Dirs, phloruntime.ToolPathDirs(kind, exe, runtime.GOOS)...)
+			out.Env = append(out.Env,
+				terminal.EnvVar{Name: "GIT_CONFIG_GLOBAL", Value: config},
+				terminal.EnvVar{Name: "GIT_CONFIG_NOSYSTEM", Value: "1"},
+			)
+			out.Banner = append(out.Banner, "Git "+version+" — settings in "+config)
 		case "node":
 			out.Dirs = append(out.Dirs, filepath.Dir(exe))
 			prefix := a.Layout.NPMPrefix()
@@ -141,6 +154,15 @@ func (a *App) ToolCommand(name string) (string, []string, []string, error) {
 	defer a.mu.Unlock()
 	env := a.toolchains(false).Environ(os.Environ())
 	switch name {
+	case "git":
+		_, exe, err := a.toolExe("git")
+		if err != nil {
+			if system, lookErr := exec.LookPath("git"); lookErr == nil && runtime.GOOS != "windows" {
+				return system, nil, env, nil
+			}
+			return "", nil, nil, err
+		}
+		return exe, nil, env, nil
 	case "node", "npm", "npx":
 		_, node, err := a.toolExe("node")
 		if err != nil {
@@ -311,6 +333,11 @@ func dockerHint(goos, output string) string {
 // toolNote is the hint under a toolchain row for the Laravel for Go and Rust toolchains.
 func toolNote(kind string, installed bool, goos string) string {
 	switch kind {
+	case "git":
+		if goos == "windows" {
+			return "Phlo's Git (MinGit) keeps its settings in var/git/gitconfig and never reads or changes the Git on this PC. Set your name once in the Terminal: git config --global user.name \"Your Name\" and git config --global user.email you@example.com. It has no credential manager, so a push over HTTPS asks for a token."
+		}
+		return "Linux uses the Git from your distribution (sudo apt install git). Phlo does not download one."
 	case "go":
 		return "Laravel for Go needs Go 1.27 or newer, plus Node.js and Git."
 	case "rust":
@@ -371,6 +398,22 @@ func (a *App) ensurePipShim(python string) string {
 		}
 	}
 	return filepath.Join(a.Layout.Shims(), "pip.cmd")
+}
+
+// gitConfigDefaults are the settings MinGit's own system file carries that still matter on Windows.
+const gitConfigDefaults = "[core]\n\tautocrlf = true\n\tsymlinks = false\n"
+
+// ensureGitConfig creates var/git/gitconfig with the defaults when it is missing. An existing
+// file is never changed, so a name or e-mail the user set stays.
+func (a *App) ensureGitConfig() {
+	path := a.Layout.GitConfig()
+	if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
+		return
+	}
+	if _, err := os.Stat(path); err == nil {
+		return
+	}
+	_ = os.WriteFile(path, []byte(gitConfigDefaults), 0o644)
 }
 
 func (a *App) ensureDockerConfig() error {

@@ -78,7 +78,7 @@ func laravelAppName(account, target string) string {
 func (a *App) laravelEditionShell(edition laravelEdition, dir, account, target string) ([]string, string, error) {
 	var missing []string
 	needs := []struct{ kind, program string }{
-		{edition.Tool, edition.Check}, {"node", "node"}, {"laravel", "laravel"},
+		{edition.Tool, edition.Check}, {"node", "node"}, {"git", "git"}, {"laravel", "laravel"},
 	}
 	if edition.NeedsMinGW && runtime.GOOS == "windows" {
 		needs = append(needs, struct{ kind, program string }{"gcc", "dlltool"})
@@ -93,9 +93,6 @@ func (a *App) laravelEditionShell(edition laravelEdition, dir, account, target s
 	}
 	if version, _, err := a.toolExe(edition.Tool); err == nil && phloruntime.CompareVersions(version, edition.Min) < 0 {
 		return nil, "", errs.New(edition.Label + " needs " + phloruntime.ToolLabel(edition.Tool) + " " + edition.Min + " or newer. The selected build is " + version + ".")
-	}
-	if _, err := lookPath("git"); err != nil {
-		return nil, "", errs.New(edition.Label + " needs Git, and Phlo does not install it. Install Git, then open this Terminal again.")
 	}
 	name := laravelAppName(account, target)
 	if err := os.MkdirAll(dir, 0o755); err != nil {
@@ -115,7 +112,7 @@ func (a *App) laravelEditionShell(edition laravelEdition, dir, account, target s
 	tools := a.toolchains(false)
 	tools.Banner = append(tools.Banner,
 		"Creating "+edition.Label+" app "+name+" in this folder",
-		"The CLI builds it in a staging folder, then moves it here. When it finishes run laravel dev. Then use the App button on the project card with port 8000.")
+		"The CLI builds it in a staging folder, then moves it here. When it finishes, give the app its own SERVER_PORT in .env (8000, 8001, ...), run laravel dev, and press the App button on the project card with that port.")
 	tools.Run = laravelMoveRun(edition, staging, dir, name)
 
 	if runtime.GOOS != "windows" {

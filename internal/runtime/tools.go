@@ -28,6 +28,7 @@ var toolSpecs = []ToolSpec{
 	{Kind: "node", Label: "Node.js", Toolchain: true, Names: []string{"node.exe", "bin/node", "node"}},
 	{Kind: "python", Label: "Python", Toolchain: true, Names: []string{"python.exe", "bin/python3", "bin/python", "python3"}},
 	{Kind: "java", Label: "Java", Toolchain: true, Names: []string{"bin/java.exe", "bin/java"}},
+	{Kind: "git", Label: "Git", Toolchain: true, Names: []string{"cmd/git.exe", "bin/git.exe", "bin/git", "git.exe", "git"}},
 	{Kind: "gcc", Label: "C++ (GCC)", Toolchain: true, Names: []string{"bin/g++.exe", "bin/g++", "bin/gcc.exe", "bin/gcc"}},
 	{Kind: "go", Label: "Go", Toolchain: true, Names: []string{"bin/go.exe", "bin/go"}},
 	{Kind: "rust", Label: "Rust", Toolchain: true, Names: []string{"bin/cargo.exe", "bin/cargo"}},

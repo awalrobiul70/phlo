@@ -77,6 +77,13 @@ func (l Layout) PHPMyAdminSecret() string {
 func (l Layout) ComposerFile() string {
 	return filepath.Join(l.Runtime(), "composer", "composer.phar")
 }
+
+// ComposerVersionFile records which Composer release composer.phar is. A phar does not say, and an
+// update fetched from getcomposer.org is newer than the manifest pin.
+func (l Layout) ComposerVersionFile() string {
+	return filepath.Join(l.Runtime(), "composer", "version.txt")
+}
+
 func (l Layout) DataDir() string { return orDefault(l.MariaDBDataDir, filepath.Join(l.Root, "data")) }
 func (l Layout) MariaDBDir(goos, goarch string) string {
 	return filepath.Join(l.Runtime(), "mariadb", goos+"-"+goarch)
@@ -154,6 +161,10 @@ func (l Layout) Cache(name string) string {
 func (l Layout) NPMPrefix() string    { return filepath.Join(l.Var(), "npm-global") }
 func (l Layout) DockerConfig() string { return filepath.Join(l.Var(), "docker") }
 func (l Layout) Shims() string        { return filepath.Join(l.Var(), "shims") }
+
+// GitConfig is the global Git config of Phlo's own Git, var/git/gitconfig. The Terminal points
+// GIT_CONFIG_GLOBAL at it, so the PC's ~/.gitconfig is neither read nor written.
+func (l Layout) GitConfig() string { return filepath.Join(l.Var(), "git", "gitconfig") }
 
 // GoPath is GOPATH for the project Terminal: module cache and go install output.
 func (l Layout) GoPath() string { return filepath.Join(l.Var(), "go") }

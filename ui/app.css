@@ -546,6 +546,18 @@ input:focus, select:focus { border-color: var(--leaf); }
 .state.warn { color: var(--danger); }
 .runtime-actions { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 0.4rem; }
 .runtime-actions:empty { display: none; }
+
+.update-panel {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.65rem;
+  padding: 0.7rem 0.2rem 0.2rem;
+  border-top: 1px solid var(--line);
+}
+
+.update-panel > .hint { flex: 1; min-width: 12rem; }
 .runtimes-layout {
   display: grid;
   grid-template-columns: 17rem minmax(0, 1fr);

@@ -315,6 +315,17 @@
         "bin": "bin/java"
       }
     ],
+    "git": [
+      {
+        "version": "2.56.1.2",
+        "os": "windows",
+        "arch": "amd64",
+        "url": "https://github.com/git-for-windows/git/releases/download/v2.56.1.windows.2/MinGit-2.56.1.2-64-bit.zip",
+        "sha256": "e9a9cad9be796c049d2bf709aadb728d85615011675b8e0c67548bda66f30d28",
+        "format": "zip",
+        "bin": "cmd/git.exe"
+      }
+    ],
     "gcc": [
       {
         "version": "16.2.0",

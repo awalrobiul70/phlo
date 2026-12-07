@@ -47,6 +47,7 @@ type App struct {
 	mu           sync.Mutex
 	vcMu         sync.Mutex
 	updateMu     sync.Mutex
+	toolUpdateMu sync.Mutex
 	hostsWarning string
 }
 
@@ -1384,6 +1385,10 @@ func (a *App) Download(ctx context.Context, component, version string) (string, 
 	if err != nil {
 		return "", err
 	}
+	if component == "composer" {
+		// composer.phar is replaced file by file, so the older releases kept beside it survive.
+		return "", a.replaceComposer(ctx, art)
+	}
 	if err := phloruntime.Fetch(ctx, art, dest); err != nil {
 		return "", err
 	}
@@ -1749,6 +1754,11 @@ func (a *App) runtimeView() api.Runtime {
 		composerDownloadable = true
 	}
 	_, composerErr := os.Stat(a.Layout.ComposerFile())
+	if composerErr == nil {
+		if installed := a.composerVersion(); installed != "" {
+			composerVersion = installed
+		}
+	}
 	return api.Runtime{
 		DefaultPHP:      a.Config.DefaultPHP,
 		PHP:             phpList,

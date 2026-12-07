@@ -31,6 +31,8 @@ type Controller interface {
 	Start() (string, error)
 	Stop() (string, error)
 	Download(ctx context.Context, component, version string) (string, error)
+	CheckRuntimeUpdate(ctx context.Context, component string) (api.UpdateCheck, error)
+	UpdateRuntime(ctx context.Context, component string) (string, error)
 	OpenTerminal(kind, account, target string) (string, error)
 	Runtime() (api.Runtime, error)
 	DockerStatus(ctx context.Context) (api.Docker, error)
@@ -74,6 +76,8 @@ func Handler(controller Controller, onShutdown func(), onUpdated func()) http.Ha
 	mux.HandleFunc("POST /api/shutdown", apiHandler.shutdown)
 	mux.HandleFunc("GET /api/runtime", apiHandler.runtime)
 	mux.HandleFunc("POST /api/runtime/download", apiHandler.download)
+	mux.HandleFunc("GET /api/runtime/update", apiHandler.checkRuntimeUpdate)
+	mux.HandleFunc("POST /api/runtime/update", apiHandler.updateRuntime)
 	mux.HandleFunc("GET /api/docker", apiHandler.docker)
 	mux.HandleFunc("POST /api/vcruntime", apiHandler.vcRuntime)
 	mux.HandleFunc("POST /api/terminal", apiHandler.terminal)
@@ -443,6 +447,26 @@ func (h *httpAPI) download(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	warn, err := h.controller.Download(r.Context(), body.Component, body.Version)
+	writeMutation(w, warn, err)
+}
+
+func (h *httpAPI) checkRuntimeUpdate(w http.ResponseWriter, r *http.Request) {
+	check, err := h.controller.CheckRuntimeUpdate(r.Context(), r.URL.Query().Get("component"))
+	if err != nil {
+		writeError(w, err)
+		return
+	}
+	writeJSON(w, http.StatusOK, check)
+}
+
+func (h *httpAPI) updateRuntime(w http.ResponseWriter, r *http.Request) {
+	var body struct {
+		Component string `json:"component"`
+	}
+	if !decode(w, r, &body) {
+		return
+	}
+	warn, err := h.controller.UpdateRuntime(r.Context(), body.Component)
 	writeMutation(w, warn, err)
 }
 
