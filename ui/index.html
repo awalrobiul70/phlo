@@ -493,11 +493,19 @@
       </section>
 
       <section id="view-runtimes" class="view" hidden>
-        <section class="panel">
-          <h2>Runtimes</h2>
-          <p class="hint">Download or add each program here. Edit php.ini, nginx.conf, config.inc.php (phpMyAdmin), my.ini, postgresql.conf, or mongod.conf to add your own settings. Phlo keeps them in config/custom and adds them after its own settings on every start. Choose which Nginx, MariaDB, Redis, Memcached, or Mailpit version runs in Settings.</p>
-          <div id="runtimes"></div>
-        </section>
+        <div class="runtimes-layout">
+          <section class="panel runtimes-categories">
+            <h2>Category</h2>
+            <p class="hint">Pick a program to see its versions.</p>
+            <div id="runtime-categories" role="tablist" aria-orientation="vertical" aria-label="Runtime categories"></div>
+            <p class="hint runtimes-note">Edit php.ini, nginx.conf, config.inc.php (phpMyAdmin), my.ini, postgresql.conf, or mongod.conf to add your own settings. Phlo keeps them in config/custom and adds them after its own settings on every start. Which Nginx, MariaDB, Redis, Memcached, or Mailpit version runs is chosen in Settings.</p>
+          </section>
+          <section class="panel runtimes-versions">
+            <h2 id="runtimes-title">Runtimes</h2>
+            <p id="runtimes-hint" class="hint"></p>
+            <div id="runtimes"></div>
+          </section>
+        </div>
       </section>
 
       <section id="view-projects" class="view" hidden>
@@ -540,7 +548,7 @@
           <p>Path on a subdomain row points that host at another folder in the same project: its own <code>subdomain/{name}</code> folder, <code>public_html</code>, or another subdomain. Use that when <code>www.inventory.test</code> and <code>inventory.test</code> should serve the same files. The subdomain folder stays on disk; only the document root Nginx uses changes.</p>
 
           <h3>Runtimes menu and your own settings</h3>
-          <p>Runtimes has its own menu. It lists every program Phlo can download, with Download and, for the ones that read a settings file, an Edit button. Which Nginx, MariaDB, Redis, Memcached, or Mailpit build runs is still chosen in Settings. Nginx lists the stable build and the newest mainline build; download either, then choose it in Settings → Nginx.</p>
+          <p>Runtimes has its own menu with two parts. Category, on the right, lists the programs Phlo can download, each with how many versions are installed (PHP 1/6). The first one, PHP, is selected when you open the menu. Pick another and the left part shows only that program's versions, each with Download and, for the ones that read a settings file, an Edit button. Which Nginx, MariaDB, Redis, Memcached, or Mailpit build runs is still chosen in Settings. Nginx lists the stable build and the newest mainline build; download either, then choose it in Settings → Nginx.</p>
           <p><strong>Edit nginx.conf</strong> adds Nginx directives inside <code>http</code>, so they apply to every project. For example <code>client_max_body_size 120M;</code> raises the upload limit for all sites; keep PHP's <code>upload_max_filesize</code> and <code>post_max_size</code> in step with it under Edit php.ini. Phlo checks the result with <code>nginx -t</code>, reloads Nginx, and puts the previous file back if Nginx refuses it. It will not accept lines that change <code>listen</code>, <code>server_name</code>, <code>root</code>, <code>server</code> blocks, the logs, or the temporary folders. phpMyAdmin keeps its own 64m upload limit.</p>
           <p><strong>Edit config.inc.php</strong> on the phpMyAdmin row adds PHP statements to the end of phpMyAdmin's config. For example <code>$cfg['MaxTableList'] = 500;</code> shows 500 tables instead of 250 in the navigation. Leave out <code>&lt;?php</code>. Phlo sets <code>blowfish_secret</code>, <code>Servers</code>, and <code>TempDir</code> itself and refuses lines that change them. Phlo checks the syntax with PHP first. phpMyAdmin reads the file on every request, so reload its page after you save.</p>
           <p>These files live in <code>config/custom/nginx.conf</code> and <code>config/custom/phpmyadmin.inc.php</code>. They stay when you update Phlo, like the files for php.ini and my.ini.</p>

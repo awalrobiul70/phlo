@@ -62,7 +62,7 @@ Download Nginx and at least one PHP version from **Runtimes** before the site ca
 
 ## Runtimes and your own settings
 
-**Runtimes** is its own menu. It lists every program Phlo can download. Which Nginx, MariaDB, Redis, Memcached, or Mailpit build runs is still chosen in **Settings**. Nginx lists a stable and a mainline build.
+**Runtimes** is its own menu. **Category** on the right lists the programs Phlo can download, with how many versions are installed. PHP is selected first. Pick another category and the left side shows only that program's versions. Which Nginx, MariaDB, Redis, Memcached, or Mailpit build runs is still chosen in **Settings**. Nginx lists a stable and a mainline build.
 
 - **Edit nginx.conf** adds directives inside Nginx's `http` block, so they apply to every project. For example `client_max_body_size 120M;`. Phlo checks it with `nginx -t`, reloads Nginx, and puts the old file back if Nginx refuses it. The file is `config/custom/nginx.conf`.
 - **Edit config.inc.php** on the phpMyAdmin row adds PHP statements to phpMyAdmin's config, for example `$cfg['MaxTableList'] = 500;`. Phlo checks the syntax with PHP. The file is `config/custom/phpmyadmin.inc.php`.

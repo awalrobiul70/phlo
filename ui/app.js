@@ -40,6 +40,9 @@ const rootProblem = document.querySelector("#root-problem");
 const hostsWarning = document.querySelector("#hosts-warning");
 const sitesEl = document.querySelector("#sites");
 const runtimesEl = document.querySelector("#runtimes");
+const runtimeCategoriesEl = document.querySelector("#runtime-categories");
+const runtimesTitleEl = document.querySelector("#runtimes-title");
+const runtimesHintEl = document.querySelector("#runtimes-hint");
 const runState = document.querySelector("#run-state");
 const startButton = document.querySelector("#start");
 const stopButton = document.querySelector("#stop");
@@ -810,52 +813,73 @@ function renderMailpitMeta() {
   }
 }
 
-function renderRuntimes() {
-  runtimesEl.replaceChildren();
-  for (const item of state.runtime.nginxVersions || []) {
-    runtimesEl.append(componentRow("Nginx", item.version, item.installed, item.downloadable, "nginx", item.version, "nginx"));
+let runtimeCategory = "";
+
+// runtimeCategories lists what the Runtimes menu can show. Each item is the argument list of componentRow.
+function runtimeCategories() {
+  const rt = state.runtime;
+  const list = [];
+  const add = (id, label, hint, items) => {
+    if (items.length) list.push({ id, label, hint, items });
+  };
+  const builds = (label, kind, versions, settings) =>
+    (versions || []).map((item) => [label, item.version, item.installed, item.downloadable, kind, item.version, settings]);
+  add(
+    "php",
+    "PHP",
+    "Each version is a folder in runtime/php. Edit php.ini adds your own settings to that version. The default version and each project's PHP are chosen in Settings and on the project card.",
+    (rt.php || []).map((item) => ["PHP", item.patch || item.version, item.installed, item.downloadable, "php", item.version, "php"]),
+  );
+  add("nginx", "Nginx", "Stable and mainline builds. Which one runs is chosen in Settings. Edit nginx.conf adds directives inside http for every project, such as client_max_body_size 120M;.", builds("Nginx", "nginx", rt.nginxVersions, "nginx"));
+  add("mariadb", "MariaDB", "The MySQL server. Which version runs is chosen in Settings. Edit my.ini adds your own settings to every MariaDB version.", builds("MariaDB", "mariadb", rt.mariadbVersions, "mariadb"));
+  if (rt.phpmyadmin) {
+    const pma = rt.phpmyadmin;
+    add("phpmyadmin", "phpMyAdmin", "Opens at phpmyadmin.test. Edit config.inc.php adds PHP statements to its config, such as $cfg['MaxTableList'] = 500;.", [["phpMyAdmin", pma.version, pma.installed, pma.downloadable, "phpmyadmin", "", "phpmyadmin"]]);
   }
-  for (const item of state.runtime.mariadbVersions || []) {
-    runtimesEl.append(componentRow("MariaDB", item.version, item.installed, item.downloadable, "mariadb", item.version, "mariadb"));
+  if (rt.composer) {
+    const composer = rt.composer;
+    add("composer", "Composer", "Works in a project's Terminal and uses the PHP selected for that folder.", [["Composer", composer.version, composer.installed, composer.downloadable, "composer", ""]]);
   }
-  const pma = state.runtime.phpmyadmin;
-  if (pma) {
-    runtimesEl.append(componentRow("phpMyAdmin", pma.version, pma.installed, pma.downloadable, "phpmyadmin", "", "phpmyadmin"));
-  }
-  const composer = state.runtime.composer;
-  runtimesEl.append(componentRow("Composer", composer.version, composer.installed, composer.downloadable, "composer", ""));
-  for (const item of state.runtime.redisVersions || []) {
-    runtimesEl.append(componentRow("Redis", item.version, item.installed, item.downloadable, "redis", item.version));
-  }
-  for (const item of state.runtime.memcachedVersions || []) {
-    runtimesEl.append(componentRow("Memcached", item.version, item.installed, item.downloadable, "memcached", item.version));
-  }
-  for (const item of state.runtime.mailpitVersions || []) {
-    runtimesEl.append(componentRow("Mailpit", item.version, item.installed, item.downloadable, "mailpit", item.version));
-  }
-  for (const item of state.runtime.cronicalVersions || []) {
-    runtimesEl.append(componentRow("Cronical", item.version, item.installed, item.downloadable, "cronical", item.version, "cronical"));
-  }
-  for (const item of state.runtime.heidisqlVersions || []) {
-    runtimesEl.append(componentRow("HeidiSQL", item.version, item.installed, item.downloadable, "heidisql", item.version));
-  }
-  for (const item of state.runtime.sqlyogVersions || []) {
-    runtimesEl.append(componentRow("SQLyog", item.version, item.installed, item.downloadable, "sqlyog", item.version));
-  }
-  for (const item of state.runtime.ngrokVersions || []) {
-    runtimesEl.append(componentRow("ngrok", item.version, item.installed, item.downloadable, "ngrok", item.version));
-  }
-  for (const tool of state.runtime.tools || []) {
+  add("redis", "Redis", "Which version runs is chosen in Settings.", builds("Redis", "redis", rt.redisVersions));
+  add("memcached", "Memcached", "Which version runs is chosen in Settings.", builds("Memcached", "memcached", rt.memcachedVersions));
+  add("mailpit", "Mailpit", "Catches mail on this PC; it does not send it. Which version runs is chosen in Settings.", builds("Mailpit", "mailpit", rt.mailpitVersions));
+  add("cronical", "Cronical", "Windows cron. Edit cronical.dat holds the jobs.", builds("Cronical", "cronical", rt.cronicalVersions, "cronical"));
+  add("heidisql", "HeidiSQL", "Opened from the MariaDB card.", builds("HeidiSQL", "heidisql", rt.heidisqlVersions));
+  add("sqlyog", "SQLyog", "A Community installer you run yourself.", builds("SQLyog", "sqlyog", rt.sqlyogVersions));
+  add("ngrok", "ngrok", "Share opens one tunnel for one project.", builds("ngrok", "ngrok", rt.ngrokVersions));
+  for (const tool of rt.tools || []) {
     const settings = configFiles[tool.kind] ? tool.kind : "";
-    for (const item of tool.versions || []) {
-      runtimesEl.append(componentRow(tool.label, item.version, item.installed, item.downloadable, tool.kind, item.version, settings));
-    }
+    add(tool.kind, tool.label, tool.toolchain ? "Goes on the project Terminal PATH when it is switched on in Settings, Toolchains." : "", builds(tool.label, tool.kind, tool.versions, settings));
   }
-  for (const item of state.runtime.php) {
-    runtimesEl.append(componentRow("PHP", item.patch || item.version, item.installed, item.downloadable, "php", item.version, "php"));
-  }
+  return list;
 }
 
+function renderRuntimes() {
+  const categories = runtimeCategories();
+  if (!categories.some((item) => item.id === runtimeCategory)) {
+    runtimeCategory = categories.length ? categories[0].id : "";
+  }
+  runtimeCategoriesEl.replaceChildren();
+  for (const category of categories) {
+    const selected = category.id === runtimeCategory;
+    const button = el("button", undefined, selected ? "category active" : "category");
+    button.type = "button";
+    button.setAttribute("role", "tab");
+    button.setAttribute("aria-selected", selected ? "true" : "false");
+    const installed = category.items.filter((args) => args[2]).length;
+    button.append(el("span", category.label), el("span", `${installed}/${category.items.length}`, "category-count"));
+    button.addEventListener("click", () => {
+      runtimeCategory = category.id;
+      renderRuntimes();
+    });
+    runtimeCategoriesEl.append(button);
+  }
+  const current = categories.find((item) => item.id === runtimeCategory);
+  runtimesTitleEl.textContent = current ? current.label : "Runtimes";
+  runtimesHintEl.textContent = current ? current.hint : "";
+  runtimesHintEl.hidden = !current || !current.hint;
+  runtimesEl.replaceChildren(...(current ? current.items.map((args) => componentRow(...args)) : []));
+}
 // configFiles are the settings files the Runtimes editors open, by API kind.
 const configFiles = { php: "php.ini", nginx: "nginx.conf", phpmyadmin: "config.inc.php", mariadb: "my.ini", postgres: "postgresql.conf", mongodb: "mongod.conf", cronical: "cronical.dat" };
 

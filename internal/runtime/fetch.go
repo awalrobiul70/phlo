@@ -4,6 +4,7 @@ import (
 	"context"
 	"crypto/sha256"
 	"encoding/hex"
+	"errors"
 	"fmt"
 	"io"
 	"net/http"
@@ -31,7 +32,7 @@ func Fetch(ctx context.Context, art Artifact, destDir string) (err error) {
 		}
 	}()
 	partial := filepath.Join(staging, "download.part")
-	if err := download(ctx, art.URL, partial, art.SHA256); err != nil {
+	if err := downloadAny(ctx, candidateURLs(art.URL), partial, art.SHA256); err != nil {
 		return err
 	}
 	extractDir := filepath.Join(staging, "root")
@@ -74,6 +75,37 @@ func Fetch(ctx context.Context, art Artifact, destDir string) (err error) {
 	return nil
 }
 
+// errNotFound marks a 404 from a download address, so the next address can be tried.
+var errNotFound = errors.New("not found")
+
+// candidateURLs is the manifest address first. windows.php.net moves a patch from releases/ to
+// releases/archives/ once a newer patch is out, so a 404 there is retried at the archive address.
+func candidateURLs(rawURL string) []string {
+	const live = "https://windows.php.net/downloads/releases/"
+	urls := []string{rawURL}
+	if strings.HasPrefix(rawURL, live) && !strings.HasPrefix(rawURL, live+"archives/") {
+		urls = append(urls, live+"archives/"+strings.TrimPrefix(rawURL, live))
+	}
+	return urls
+}
+
+// downloadAny tries each address in order. Only a 404 moves on to the next one; other errors and a
+// checksum mismatch stop at once.
+func downloadAny(ctx context.Context, urls []string, dest, checksum string) error {
+	var last error
+	for _, rawURL := range urls {
+		err := download(ctx, rawURL, dest, checksum)
+		if err == nil {
+			return nil
+		}
+		if !errors.Is(err, errNotFound) {
+			return err
+		}
+		last = err
+	}
+	return last
+}
+
 func download(ctx context.Context, rawURL, dest, checksum string) error {
 	req, err := http.NewRequestWithContext(ctx, http.MethodGet, rawURL, nil)
 	if err != nil {
@@ -86,6 +118,9 @@ func download(ctx context.Context, rawURL, dest, checksum string) error {
 		return err
 	}
 	defer resp.Body.Close()
+	if resp.StatusCode == http.StatusNotFound {
+		return fmt.Errorf("download %s returned 404: %w", rawURL, errNotFound)
+	}
 	if resp.StatusCode != http.StatusOK {
 		return fmt.Errorf("download %s returned %d", rawURL, resp.StatusCode)
 	}
