@@ -186,17 +186,12 @@ func writeServer(b *strings.Builder, in Input, block Block) error {
 	}
 	if block.Private {
 		b.WriteString("        client_max_body_size 64m;\n")
-		b.WriteString("        location ~ ^/(libraries|setup|templates|tmp|vendor|config\\.inc\\.php) {\n            deny all;\n        }\n")
+		b.WriteString("        location ~ ^/(libraries|setup|templates|tmp|vendor|config\\.inc\\.php|\\.user\\.ini) {\n            deny all;\n        }\n")
 	}
 	b.WriteString("        location / {\n            try_files $uri $uri/ /index.php?$query_string;\n        }\n")
 	fmt.Fprintf(b, "        location ~ \\.php$ {\n            try_files $uri =404;\n            fastcgi_pass %s;\n            fastcgi_index index.php;\n            fastcgi_read_timeout 300s;\n", block.FastCGI)
 	for _, param := range fastcgiParams {
 		fmt.Fprintf(b, "            fastcgi_param %s;\n", param)
-	}
-	if block.Private {
-		// phpMyAdmin's vendored libraries lag behind new PHP releases (PHP 8.6 deprecates is_integer()).
-		// A Deprecated line printed before session_start() breaks sign-in, so leave E_DEPRECATED out here only.
-		b.WriteString("            fastcgi_param PHP_VALUE \"error_reporting=" + privateErrorReporting + "\";\n")
 	}
 	if block.ErrorLog != "" {
 		for _, value := range []string{"log_errors=1", "error_log=" + filepath.ToSlash(block.ErrorLog)} {
@@ -210,9 +205,6 @@ func writeServer(b *strings.Builder, in Input, block Block) error {
 	b.WriteString("        }\n    }\n")
 	return nil
 }
-
-// privateErrorReporting is E_ALL & ~E_DEPRECATED & ~E_STRICT (32767 - 8192 - 2048).
-const privateErrorReporting = "22527"
 
 func quote(path string) (string, error) {
 	if path == "" || strings.ContainsAny(path, "$\n\r") {

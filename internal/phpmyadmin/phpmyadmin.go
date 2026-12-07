@@ -93,5 +93,17 @@ func WriteConfig(dir, secret, temp string, port int, custom string) error {
 		return err
 	}
 	body := Config(secret, temp, port, custom)
-	return os.WriteFile(filepath.Join(dir, "config.inc.php"), []byte(body), 0o644)
+	if err := os.WriteFile(filepath.Join(dir, "config.inc.php"), []byte(body), 0o644); err != nil {
+		return err
+	}
+	return os.WriteFile(filepath.Join(dir, UserINI), []byte(UserINIBody), 0o644)
 }
+
+// UserINI is read by php-cgi and php-fpm for every script under phpMyAdmin. php-cgi ignores the
+// PHP_VALUE parameter that Nginx can send, so this file is how phpMyAdmin gets its own setting.
+const UserINI = ".user.ini"
+
+// UserINIBody leaves E_DEPRECATED and E_STRICT out of phpMyAdmin's error_reporting (E_ALL & ~8192 & ~2048).
+// PHP 8.6 deprecates is_integer(), which phpMyAdmin's vendored slim/psr7 still calls. The Deprecated line is
+// printed before session_start(), and phpMyAdmin then refuses to sign in. Project sites keep E_ALL.
+const UserINIBody = "; Written by Phlo on every start.\nerror_reporting=22527\n"
