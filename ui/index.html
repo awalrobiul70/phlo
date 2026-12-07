@@ -595,7 +595,7 @@ $tcp.Close()</pre>
           <h3>Terminal</h3>
           <p>Terminal on a project opens a shell in that folder. <code>php</code> is the PHP selected for that folder. When Composer is downloaded under Runtimes, <code>composer</code> also works there and uses that same PHP with Phlo's <code>runtime/composer/composer.phar</code>. You do not need to type the full path to <code>php.exe</code> or <code>composer.phar</code>. Settings → Toolchains can put Node.js, Python, Java, C++, Go, Rust, the Laravel CLI, and the Docker CLI on that PATH. Phlo does not start apps written in those languages, and it does not start a Docker engine.</p>
           <h3>Laravel for PHP, Go, or Rust</h3>
-          <p>Laravel on a project row asks which edition to create. PHP installs into that folder with Composer. Go and Rust are beta: download Go or Rust, Node.js, and the Laravel CLI under Settings → Toolchains and install Git yourself. The Terminal runs <code>laravel new {name} --go</code> (or <code>--rust</code>), which makes a new folder named after the project, and leaves you inside it. Run <code>laravel dev</code> there, then press App on the project row and enter port 8000 so the project's host opens the app. Clear the port to serve the folder with PHP again.</p>
+          <p>Laravel on a project row asks which edition to create. PHP installs into that folder with Composer. Go and Rust are beta: download Go or Rust, Node.js, and the Laravel CLI under Settings → Toolchains and install Git yourself. The Terminal runs <code>laravel new {name} --go</code> (or <code>--rust</code>), and puts the new app straight into the project folder. The folder must be empty (Phlo's placeholder <code>index.php</code> is removed first). Run <code>laravel dev</code> in that Terminal, then press App on the project row and enter port 8000 so the project's host opens the app. Clear the port to serve the folder with PHP again.</p>
           <h3>Find a project</h3>
           <p>Filter projects on the Projects page matches a project name, its host, and its subdomains. A project whose own name matches shows every row. A project that matches only through a subdomain shows just those subdomains.</p>
         </section>
@@ -664,7 +664,7 @@ $tcp.Close()</pre>
       <p class="eyebrow">Laravel</p>
       <h2>Create a Laravel project</h2>
       <p id="laravel-site" class="dialog-site"></p>
-      <p class="hint">Choose the edition. PHP installs into this folder. Go and Rust are beta; they create a new folder inside this one, and you run them with <code>laravel dev</code>.</p>
+      <p class="hint">Choose the edition. PHP installs into this folder. Go and Rust are beta; they build the app in this folder, which must be empty, and you run them with <code>laravel dev</code>.</p>
       <div id="laravel-editions"></div>
       <p id="laravel-note" class="hint"></p>
       <p id="laravel-error" role="alert"></p>

@@ -1293,8 +1293,8 @@ function openPath(account, subdomain) {
 // edition requires; Git is checked by Phlo when the Terminal opens.
 const laravelEditions = [
   { key: "php", label: "Laravel for PHP", kind: "laravel", note: "Installs into this folder with Composer and this folder's PHP.", needs: [] },
-  { key: "go", label: "Laravel for Go (beta)", kind: "laravel-go", note: "Go 1.27 or newer. Creates a new folder in this project with laravel new --go.", needs: ["go", "node", "laravel"] },
-  { key: "rust", label: "Laravel for Rust (beta)", kind: "laravel-rust", note: "Rust 1.99 or newer. Creates a new folder in this project with laravel new --rust.", needs: ["rust", "node", "laravel"] },
+  { key: "go", label: "Laravel for Go (beta)", kind: "laravel-go", note: "Go 1.27 or newer. Builds the app in this folder with laravel new --go. The folder must be empty.", needs: ["go", "node", "laravel"] },
+  { key: "rust", label: "Laravel for Rust (beta)", kind: "laravel-rust", note: "Rust 1.99 or newer. Builds the app in this folder with laravel new --rust. The folder must be empty.", needs: ["rust", "node", "laravel"] },
 ];
 const laravelDialog = document.querySelector("#laravel-dialog");
 const laravelChoices = document.querySelector("#laravel-editions");

@@ -8,6 +8,7 @@ import (
 	"strings"
 
 	"phlo/internal/errs"
+	"phlo/internal/laravel"
 	phloruntime "phlo/internal/runtime"
 	"phlo/internal/site"
 	"phlo/internal/terminal"
@@ -67,8 +68,9 @@ func laravelAppName(account, target string) string {
 }
 
 // laravelEditionShell prepares the Terminal that creates a Laravel for Go or Rust app with
-// `laravel new {name} --go|--rust`. The CLI makes a new folder, so the app lands in
-// {project folder}/{name}, and the shell moves into it for `laravel dev`.
+// `laravel new {name} --go|--rust`. The CLI only makes a new folder named {name}, so it runs in a
+// staging folder under var/ and the finished tree is moved into the project folder. The app keeps
+// its {name} (the Go module or Cargo package name) and ends up directly in the project folder.
 func (a *App) laravelEditionShell(edition laravelEdition, dir, account, target string) ([]string, string, error) {
 	var missing []string
 	for _, item := range []struct{ kind, program string }{
@@ -88,14 +90,25 @@ func (a *App) laravelEditionShell(edition laravelEdition, dir, account, target s
 		return nil, "", errs.New(edition.Label + " needs Git, and Phlo does not install it. Install Git, then open this Terminal again.")
 	}
 	name := laravelAppName(account, target)
-	if _, err := os.Stat(filepath.Join(dir, name)); err == nil {
-		return nil, "", errs.New("the folder " + name + " already exists in this project. Move or delete it first.")
+	if err := os.MkdirAll(dir, 0o755); err != nil {
+		return nil, "", err
+	}
+	// The app goes into this folder itself, so it must be empty. Phlo's placeholder index.php is removed.
+	if err := laravel.Prepare(dir); err != nil {
+		return nil, "", errs.New(dir + " already has files. " + edition.Label + " puts the app in this folder, so move those files out first.")
+	}
+	staging := filepath.Join(a.Layout.Var(), "laravel-new", shellToken(account)+"-"+shellToken(target))
+	if err := os.RemoveAll(staging); err != nil {
+		return nil, "", err
+	}
+	if err := os.MkdirAll(staging, 0o755); err != nil {
+		return nil, "", err
 	}
 	tools := a.toolchains(false)
 	tools.Banner = append(tools.Banner,
 		"Creating "+edition.Label+" app "+name+" in this folder",
-		"When it finishes run laravel dev. Then use the App button on the project card with port 8000.")
-	tools.Run = "laravel new " + name + " " + edition.Flag + " && cd " + name
+		"The CLI builds it in a staging folder, then moves it here. When it finishes run laravel dev. Then use the App button on the project card with port 8000.")
+	tools.Run = laravelMoveRun(edition, staging, dir, name)
 
 	if runtime.GOOS != "windows" {
 		return terminal.UnixProjectCommand("", "", "", tools), name, nil
@@ -108,4 +121,24 @@ func (a *App) laravelEditionShell(edition laravelEdition, dir, account, target s
 		return nil, "", err
 	}
 	return []string{script}, name, nil
+}
+
+// laravelMoveRun is the command line the Terminal runs: create the app in the staging folder, empty
+// the project folder (it was checked empty), move the new app folder into its place, then open it.
+// rmdir only removes an empty folder, so a file that appears in the meantime stops the chain.
+func laravelMoveRun(edition laravelEdition, staging, dir, name string) string {
+	app := filepath.Join(staging, name)
+	if runtime.GOOS == "windows" {
+		return "cd /d \"" + staging + "\" && laravel new " + name + " " + edition.Flag +
+			" && cd /d \"" + staging + "\" && rmdir \"" + dir + "\" && move \"" + app + "\" \"" + dir + "\"" +
+			" && cd /d \"" + dir + "\" && rmdir \"" + staging + "\""
+	}
+	return "cd " + laravelQuote(staging) + " && laravel new " + name + " " + edition.Flag +
+		" && rmdir " + laravelQuote(dir) + " && mv " + laravelQuote(app) + " " + laravelQuote(dir) +
+		" && cd " + laravelQuote(dir) + " && rmdir " + laravelQuote(staging)
+}
+
+// laravelQuote wraps a path for a POSIX shell.
+func laravelQuote(path string) string {
+	return "'" + strings.ReplaceAll(path, "'", `'\''`) + "'"
 }
