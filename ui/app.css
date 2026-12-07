@@ -755,6 +755,13 @@ input:focus, select:focus { border-color: var(--leaf); }
   color: var(--muted);
 }
 
+.root-hint {
+  grid-column: 1 / -1;
+  margin: 0;
+  font-size: 0.9rem;
+  color: var(--warn);
+}
+
 .php-path {
   grid-column: 1 / -1;
   display: flex;

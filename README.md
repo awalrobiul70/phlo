@@ -1,6 +1,6 @@
 # Phlo
 
-Phlo is a personal, portable local PHP environment for Windows and Linux.
+Phlo is a personal, portable local PHP environment for Windows.
 
 It keeps the web server, PHP, Composer, databases, and your sites in one folder. The dashboard is at [http://127.0.0.1:7700](http://127.0.0.1:7700). The same page has a Guide menu with these steps.
 
@@ -19,7 +19,7 @@ It keeps the web server, PHP, Composer, databases, and your sites in one folder.
 
 ## Before you start
 
-- Windows or Linux, 64-bit
+- Windows, 64-bit
 - On Windows, the [Microsoft Visual C++ runtime (2015–2022 x64)](https://learn.microsoft.com/en-us/cpp/windows/latest-supported-vc-redist). If it is missing, the dashboard shows an Install button
 - On Windows, keep Phlo in a folder whose path uses only English letters, numbers, spaces, `-`, or `_`, such as `D:\Phlo`. A path with Bangla letters or other non-English characters will not start
 - Permission to use the HTTP port and, the first time, to write site names into the hosts file

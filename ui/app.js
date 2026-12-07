@@ -982,10 +982,10 @@ function renderSites() {
     card.append(head);
     const roots = el("ul", undefined, "roots");
     if (site.publicHtml && publicHtml) {
-      roots.append(rootLine(site.account, "public_html", site.publicHtml.host, site.publicHtml.php, site.publicHtml.phpSource, site.publicHtml.documentRoot, site.publicHtml.phpPath, "", site.publicHtml.appPort || 0));
+      roots.append(rootLine(site.account, "public_html", site.publicHtml.host, site.publicHtml.php, site.publicHtml.phpSource, site.publicHtml.documentRoot, site.publicHtml.phpPath, "", site.publicHtml.appPort || 0, site.publicHtml.appHint || ""));
     }
     for (const sub of subdomains) {
-      roots.append(rootLine(site.account, sub.name, sub.host, sub.php, sub.phpSource, sub.documentRoot, sub.phpPath, sub.path || "", sub.appPort || 0));
+      roots.append(rootLine(site.account, sub.name, sub.host, sub.php, sub.phpSource, sub.documentRoot, sub.phpPath, sub.path || "", sub.appPort || 0, sub.appHint || ""));
     }
     card.append(roots);
     const actions = el("div", undefined, "card-tools");
@@ -1032,7 +1032,7 @@ function filterSites(sites, query) {
 
 projectFilter.addEventListener("input", renderSites);
 
-function rootLine(account, target, host, php, source, path, phpPath, pathTarget, port) {
+function rootLine(account, target, host, php, source, path, phpPath, pathTarget, port, appHint) {
   const item = el("li", undefined, "root");
   const badge = port
     ? el("span", `App :${port}`, "badge override")
@@ -1079,6 +1079,9 @@ function rootLine(account, target, host, php, source, path, phpPath, pathTarget,
   shared.dataset.shareUrl = host;
   const pathNote = el("span", pathTarget ? "same as " + pathTarget : "", "source");
   item.append(hostLinks(host), badge, el("span", port ? "proxy" : source, "source"), tools, shared, pathNote, el("code", path, "doc-root"), phpRow);
+  if (appHint) {
+    item.append(el("p", `This folder holds a ${appHint} app, so this host shows 403 until it is proxied. Run laravel dev in Terminal, then press App and enter 8000.`, "root-hint"));
+  }
   return item;
 }
 
@@ -1294,7 +1297,7 @@ function openPath(account, subdomain) {
 const laravelEditions = [
   { key: "php", label: "Laravel for PHP", kind: "laravel", note: "Installs into this folder with Composer and this folder's PHP.", needs: [] },
   { key: "go", label: "Laravel for Go (beta)", kind: "laravel-go", note: "Go 1.27 or newer. Builds the app in this folder with laravel new --go. The folder must be empty.", needs: ["go", "node", "laravel"] },
-  { key: "rust", label: "Laravel for Rust (beta)", kind: "laravel-rust", note: "Rust 1.99 or newer. Builds the app in this folder with laravel new --rust. The folder must be empty.", needs: ["rust", "node", "laravel"] },
+  { key: "rust", label: "Laravel for Rust (beta)", kind: "laravel-rust", note: "Rust 1.99 or newer; on Windows also C++ (GCC). Builds the app in this folder with laravel new --rust. The folder must be empty.", needs: ["rust", "node", "laravel"] },
 ];
 const laravelDialog = document.querySelector("#laravel-dialog");
 const laravelChoices = document.querySelector("#laravel-editions");
@@ -1331,13 +1334,20 @@ function selectedLaravel() {
   return laravelEditions.find((item) => item.key === (input ? input.value : "php")) || laravelEditions[0];
 }
 
+// laravelNeeds adds C++ (GCC) to Laravel for Rust on Windows: Rust ships dlltool without the
+// assembler it calls, so crates such as getrandom and windows-sys only build with GCC's binutils.
+function laravelNeeds(edition) {
+  const windows = Boolean(state.status && state.status.root && state.status.root.includes("\\"));
+  return edition.key === "rust" && windows ? [...edition.needs, "gcc"] : edition.needs;
+}
+
 // paintLaravelNote lists which toolchains the chosen edition still needs.
 function paintLaravelNote() {
   const edition = selectedLaravel();
   laravelNote.textContent = "";
   if (edition.needs.length === 0) return;
   const tools = state.runtime.tools || [];
-  const parts = edition.needs.map((kind) => {
+  const parts = laravelNeeds(edition).map((kind) => {
     const tool = tools.find((item) => item.kind === kind);
     const label = tool ? tool.label : kind;
     return tool && tool.selected.installed ? `${label} ${tool.selected.version}: installed` : `${label}: missing`;

@@ -315,7 +315,7 @@ func toolNote(kind string, installed bool, goos string) string {
 		return "Laravel for Go needs Go 1.27 or newer, plus Node.js and Git."
 	case "rust":
 		if goos == "windows" {
-			return "Laravel for Rust needs Rust 1.99 or newer. Phlo's Rust is the GNU build and links without Visual Studio. Crates that compile C code need C++ (GCC) on the PATH."
+			return "Laravel for Rust needs Rust 1.99 or newer, plus Node.js, Git, and C++ (GCC). Phlo's Rust is the GNU build and links without Visual Studio, but most crates (getrandom, windows-sys) call dlltool, which only GCC provides."
 		}
 		return "Laravel for Rust needs Rust 1.99 or newer and a system C compiler (cc)."
 	case "laravel":

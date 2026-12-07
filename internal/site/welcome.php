@@ -171,7 +171,7 @@ function phlo_h($value)
       <?php echo phlo_logo(48); ?>
       <div>
         <h2>About Phlo</h2>
-        <p>Phlo is a personal, portable local environment for PHP on Windows and Linux. It keeps Nginx, your PHP builds, Composer, and this project folder together, and serves the folder as the host above.</p>
+        <p>Phlo is a personal, portable local environment for PHP on Windows. It keeps Nginx, your PHP builds, Composer, and this project folder together, and serves the folder as the host above.</p>
         <p>Each <code>public_html</code> and subdomain can use its own PHP version. The dashboard, on <code>127.0.0.1</code>, is where you change that version, the host name, and the HTTP port.</p>
       </div>
     </section>

@@ -40,6 +40,25 @@ type Root struct {
 	// AppPort is the 127.0.0.1 port of a Go, Rust, or other app Nginx proxies this host to.
 	// Zero means PHP serves the folder.
 	AppPort int `json:"appPort,omitempty"`
+	// AppHint is "Go" or "Rust" when the folder holds such an app, has no index.php, and has no app
+	// port, so Nginx would serve it with PHP and answer 403.
+	AppHint string `json:"appHint,omitempty"`
+}
+
+// appHint names the Go or Rust app a folder holds while no app port is set.
+func appHint(doc string, port int) string {
+	if port != 0 {
+		return ""
+	}
+	if _, err := os.Stat(filepath.Join(doc, "index.php")); err == nil {
+		return ""
+	}
+	for _, marker := range []struct{ file, kind string }{{"go.mod", "Go"}, {"Cargo.toml", "Rust"}} {
+		if _, err := os.Stat(filepath.Join(doc, marker.file)); err == nil {
+			return marker.kind
+		}
+	}
+	return ""
 }
 
 // MinAppPort is the lowest port a project app may use.
@@ -195,6 +214,7 @@ func readAccount(home, account string, opt Options) (Site, bool, error) {
 			PHP:          version,
 			PHPSource:    source,
 			AppPort:      meta.App[PublicRoot],
+			AppHint:      appHint(pub, meta.App[PublicRoot]),
 		}
 		found = true
 	}
@@ -228,6 +248,7 @@ func readAccount(home, account string, opt Options) (Site, bool, error) {
 			PHPSource:    source,
 			Path:         pathTarget,
 			AppPort:      meta.App[name],
+			AppHint:      appHint(doc, meta.App[name]),
 		})
 		found = true
 	}

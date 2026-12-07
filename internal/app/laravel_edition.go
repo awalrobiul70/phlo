@@ -25,11 +25,15 @@ type laravelEdition struct {
 	Check string
 	// Min is the oldest compiler the framework supports.
 	Min string
+	// NeedsMinGW is set when the Windows build needs MinGW binutils (dlltool and as) on PATH. Rust's
+	// GNU toolchain links plain crates with its own linker, but crates such as getrandom and
+	// windows-sys (every Laravel for Rust app) call dlltool, and Rust ships it without `as`.
+	NeedsMinGW bool
 }
 
 var laravelEditions = map[string]laravelEdition{
 	"go":   {Key: "go", Label: "Laravel for Go", Flag: "--go", Tool: "go", Check: "go", Min: "1.27"},
-	"rust": {Key: "rust", Label: "Laravel for Rust", Flag: "--rust", Tool: "rust", Check: "cargo", Min: "1.99"},
+	"rust": {Key: "rust", Label: "Laravel for Rust", Flag: "--rust", Tool: "rust", Check: "cargo", Min: "1.99", NeedsMinGW: true},
 }
 
 // lookPath finds a program on the PATH Phlo itself runs with. Tests replace it.
@@ -73,9 +77,13 @@ func laravelAppName(account, target string) string {
 // its {name} (the Go module or Cargo package name) and ends up directly in the project folder.
 func (a *App) laravelEditionShell(edition laravelEdition, dir, account, target string) ([]string, string, error) {
 	var missing []string
-	for _, item := range []struct{ kind, program string }{
+	needs := []struct{ kind, program string }{
 		{edition.Tool, edition.Check}, {"node", "node"}, {"laravel", "laravel"},
-	} {
+	}
+	if edition.NeedsMinGW && runtime.GOOS == "windows" {
+		needs = append(needs, struct{ kind, program string }{"gcc", "dlltool"})
+	}
+	for _, item := range needs {
 		if !a.hasTool(item.kind, item.program) {
 			missing = append(missing, phloruntime.ToolLabel(item.kind))
 		}
