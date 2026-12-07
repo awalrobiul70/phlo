@@ -275,7 +275,15 @@ func (s *Supervisor) render(sites []site.Site, jobs []phpJob) error {
 		}
 		blocks = append(blocks, block)
 	}
+	customNginx, err := ReadCustom(s.Layout.CustomNginx())
+	if err != nil {
+		return err
+	}
+	if err := nginx.CheckCustom(customNginx); err != nil {
+		return fmt.Errorf("Nginx: %s %w", customName(s.Layout.CustomNginx()), err)
+	}
 	input := nginx.Input{
+		Custom:    customNginx,
 		Listen:    fmt.Sprintf("127.0.0.1:%d", s.Config.HTTPPort),
 		PID:       s.Layout.NginxPID(),
 		ErrorLog:  s.Layout.Log("nginx.error.log"),
@@ -346,7 +354,60 @@ func (s *Supervisor) writePHPMyAdminConfig() error {
 	if err != nil {
 		return err
 	}
-	return phpmyadmin.WriteConfig(s.Layout.PHPMyAdminDir(), secret, s.Layout.PHPMyAdminTemp(), s.Config.MySQLListenPort())
+	custom, err := ReadCustom(s.Layout.CustomPHPMyAdmin())
+	if err != nil {
+		return err
+	}
+	if err := phpmyadmin.CheckCustom(custom); err != nil {
+		return fmt.Errorf("phpMyAdmin: %s %w", customName(s.Layout.CustomPHPMyAdmin()), err)
+	}
+	return phpmyadmin.WriteConfig(s.Layout.PHPMyAdminDir(), secret, s.Layout.PHPMyAdminTemp(), s.Config.MySQLListenPort(), custom)
+}
+
+// RefreshPHPMyAdmin rewrites phpMyAdmin's config.inc.php with the custom settings. phpMyAdmin reads it on every request.
+func (s *Supervisor) RefreshPHPMyAdmin() error {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	return s.writePHPMyAdminConfig()
+}
+
+// ApplyNginxCustom writes nginx.conf with config/custom/nginx.conf, checks it with nginx -t, and reloads Nginx when it runs.
+// An Nginx that is not installed, or sites that cannot be scanned yet, skip the check while Nginx is stopped.
+func (s *Supervisor) ApplyNginxCustom() error {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	alive := s.nginxAlive()
+	sites, err := s.scan()
+	var jobs []phpJob
+	if err == nil {
+		err = site.Duplicate(sites)
+	}
+	if err == nil {
+		jobs, err = s.phpJobs(sites)
+	}
+	exe := ""
+	if err == nil {
+		exe, err = s.nginxBinary()
+	}
+	if err != nil {
+		if alive {
+			return err
+		}
+		return nil
+	}
+	if err := s.render(sites, jobs); err != nil {
+		return err
+	}
+	cmd := exec.Command(exe, "-t", "-p", s.prefix(), "-c", s.Layout.NginxConf())
+	cmd.Dir = filepath.Dir(exe)
+	proc.Configure(cmd)
+	if out, err := cmd.CombinedOutput(); err != nil {
+		return fmt.Errorf("nginx -t: %s", strings.TrimSpace(string(out)))
+	}
+	if !alive {
+		return nil
+	}
+	return s.signalNginx(exe, "reload")
 }
 
 func (s *Supervisor) phpMyAdminBlock() (nginx.Block, error) {

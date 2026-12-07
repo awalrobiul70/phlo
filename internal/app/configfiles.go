@@ -22,7 +22,9 @@ import (
 	"phlo/internal/errs"
 	"phlo/internal/mariadb"
 	"phlo/internal/mongodb"
+	"phlo/internal/nginx"
 	"phlo/internal/php"
+	"phlo/internal/phpmyadmin"
 	"phlo/internal/postgres"
 	"phlo/internal/proc"
 	phloruntime "phlo/internal/runtime"
@@ -67,6 +69,19 @@ var configKinds = map[string]struct {
 			"net.port, and storage.dbPath itself. Saving restarts MongoDB if it is running, and puts the previous file back if it does not start. " +
 			"They apply to every MongoDB version.",
 		example: "operationProfiling:\n  mode: slowOp\n  slowOpThresholdMs: 200",
+	},
+	"nginx": {
+		label: "Nginx", file: "nginx.conf", comment: "#",
+		hint: "Directives go inside the http block, after Phlo's settings, so they apply to every project. Phlo sets listen, server_name, " +
+			"root, pid, the logs, and the temporary folders itself. Phlo checks the result with nginx -t, then reloads Nginx, and puts the " +
+			"previous file back when Nginx refuses it. They apply to every Nginx version. phpMyAdmin keeps its own 64m upload limit.",
+		example: "client_max_body_size 120M;\nfastcgi_read_timeout 600s;\ngzip on;",
+	},
+	"phpmyadmin": {
+		label: "phpMyAdmin", file: "config.inc.php", comment: "//",
+		hint: "PHP statements without <?php, added to the end of config.inc.php so they win. Phlo sets blowfish_secret, Servers, and TempDir itself. " +
+			"Phlo checks the syntax with the PHP CLI before it saves. phpMyAdmin reads the file on every request, so a reload is enough.",
+		example: "$cfg['MaxTableList'] = 500;\n$cfg['MaxRows'] = 500;\n$cfg['ExecTimeLimit'] = 600;",
 	},
 	"cronical": {
 		label: "Cronical", file: "cronical.dat", comment: "#",
@@ -154,9 +169,18 @@ func (a *App) SaveConfigFile(kind, version, content string) (string, error) {
 			return "", errs.New(fmt.Sprintf("%s did not start with these settings. Phlo put the previous file back, but %s did not start with it either.\n%s\n%s",
 				label, label, problem, startupProblem(again)))
 		}
+		if kind == "nginx" || kind == "phpmyadmin" {
+			return "", errs.New(fmt.Sprintf("%s did not accept these settings, so Phlo put the previous file back.\n%s", label, problem))
+		}
 		return "", errs.New(fmt.Sprintf("%s did not start with these settings, so Phlo put the previous file back and started it again.\n%s", label, problem))
 	}
 	switch {
+	case kind == "nginx" && running:
+		return "Saved. Nginx accepted these settings (nginx -t) and reloaded.", nil
+	case kind == "nginx":
+		return "Saved. Nginx uses these settings the next time it starts.", nil
+	case kind == "phpmyadmin":
+		return "Saved. phpMyAdmin uses these settings on its next page load.", nil
 	case running:
 		return "Saved. " + label + " restarted with these settings.", nil
 	case kind == "php":
@@ -182,6 +206,10 @@ func (a *App) customFile(kind, version string) (string, string, error) {
 		return a.Layout.CustomPostgres(), "", nil
 	case "mongodb":
 		return a.Layout.CustomMongoDB(), "", nil
+	case "nginx":
+		return a.Layout.CustomNginx(), "", nil
+	case "phpmyadmin":
+		return a.Layout.CustomPHPMyAdmin(), "", nil
 	case "cronical":
 		if runtime.GOOS != "windows" {
 			return "", "", errs.New("Cronical runs on Windows. On Linux, use the system crontab.")
@@ -195,7 +223,7 @@ func (a *App) customFile(kind, version string) (string, string, error) {
 		}
 		return a.Layout.CronicalDat(), "", nil
 	}
-	return "", "", errs.New("unknown settings file " + kind + ". Use php, mariadb, postgres, mongodb, or cronical.")
+	return "", "", errs.New("unknown settings file " + kind + ". Use php, nginx, phpmyadmin, mariadb, postgres, mongodb, or cronical.")
 }
 
 func (a *App) generatedConfig(kind, version string) (string, error) {
@@ -213,6 +241,14 @@ func (a *App) generatedConfig(kind, version string) (string, error) {
 			argLines(postgres.ServerArgs(a.Layout.PostgresData(), a.Config.PostgresListenPort(), nil)), nil
 	case "cronical":
 		return "# Phlo starts Cronical.exe --console -c this file.\n# It does not install a Windows service.\n", nil
+	case "nginx":
+		return "# Phlo writes var/nginx/nginx.conf. Your lines go inside http, after these settings:\n" +
+			"server_names_hash_bucket_size 128;\nsendfile on;\ncharset utf-8;\ndefault_type application/octet-stream;\n" +
+			"# Each project is its own server block with listen, server_name, root, and PHP through FastCGI.\n", nil
+	case "phpmyadmin":
+		return "<?php\n$cfg['blowfish_secret'] = '(kept in var/phpmyadmin)';\n$cfg['Servers'][$i]['auth_type'] = 'config';\n" +
+			"$cfg['Servers'][$i]['host'] = '127.0.0.1';\n$cfg['Servers'][$i]['user'] = 'root';\n" +
+			"$cfg['Servers'][$i]['password'] = '';\n$cfg['TempDir'] = 'var/phpmyadmin';\n", nil
 	default:
 		return "# Phlo starts mongod with these options. They win over the same keys in mongod.conf.\n" +
 			argLines(mongodb.ServerArgs(a.Layout.MongoDBData(), a.Config.MongoDBListenPort(), "")), nil
@@ -244,6 +280,12 @@ func (a *App) checkCustom(kind, version, file, content string) error {
 		_, err = postgres.CustomArgs(content)
 	case "mongodb":
 		err = mongodb.CheckCustom(content)
+	case "nginx":
+		err = nginx.CheckCustom(content)
+	case "phpmyadmin":
+		if err = phpmyadmin.CheckCustom(content); err == nil {
+			return a.lintPHPMyAdmin(content)
+		}
 	case "cronical":
 		return nil
 	}
@@ -251,6 +293,47 @@ func (a *App) checkCustom(kind, version, file, content string) error {
 		return errs.New(err.Error())
 	}
 	return nil
+}
+
+// lintPHPMyAdmin runs php -l on the custom statements, so a typo does not break phpMyAdmin's config.inc.php.
+func (a *App) lintPHPMyAdmin(content string) error {
+	if strings.TrimSpace(content) == "" {
+		return nil
+	}
+	cli, err := phloruntime.ResolveCLI(a.Manifest, a.Layout, a.Config.DefaultPHP)
+	if err != nil {
+		return nil
+	}
+	dir := a.Layout.PHPMyAdminTemp()
+	if err := os.MkdirAll(dir, 0o755); err != nil {
+		return err
+	}
+	check := filepath.Join(dir, "check-custom.php")
+	if err := os.WriteFile(check, []byte("<?php\n"+content), 0o644); err != nil {
+		return err
+	}
+	defer os.Remove(check)
+	ctx, cancel := context.WithTimeout(context.Background(), 20*time.Second)
+	defer cancel()
+	cmd := exec.CommandContext(ctx, cli, "-n", "-l", check)
+	cmd.Dir = filepath.Dir(cli)
+	proc.Configure(cmd)
+	out, _ := cmd.CombinedOutput()
+	text := strings.ReplaceAll(string(out), "\r\n", "\n")
+	if !strings.Contains(text, "Parse error") && !strings.Contains(text, "Errors parsing") {
+		return nil
+	}
+	for _, path := range []string{check, filepath.ToSlash(check)} {
+		text = strings.ReplaceAll(text, path, "your settings")
+	}
+	text = phpLineRe.ReplaceAllStringFunc(text, func(match string) string {
+		n, _ := strconv.Atoi(phpLineRe.FindStringSubmatch(match)[1])
+		if n > 1 {
+			n--
+		}
+		return " on line " + strconv.Itoa(n)
+	})
+	return errs.New("PHP did not accept these phpMyAdmin settings, so Phlo did not save them:\n" + strings.TrimSpace(text))
 }
 
 // checkPHPSettings runs the PHP CLI with Phlo's php.ini and with the custom lines added,
@@ -347,8 +430,13 @@ func (a *App) customRunning(kind string) bool {
 	if kind == "php" {
 		return a.Supervisor.Running()
 	}
-	if kind == "cronical" {
+	switch kind {
+	case "cronical":
 		return a.Supervisor.CronRunning()
+	case "nginx":
+		return a.Supervisor.Running()
+	case "phpmyadmin":
+		return false
 	}
 	return a.databaseRunning(kind)
 }
@@ -363,6 +451,12 @@ func (a *App) applyCustom(kind string, running bool) error {
 			return nil
 		}
 		return a.Supervisor.Reload()
+	}
+	if kind == "nginx" {
+		return a.Supervisor.ApplyNginxCustom()
+	}
+	if kind == "phpmyadmin" {
+		return a.Supervisor.RefreshPHPMyAdmin()
 	}
 	if kind == "cronical" {
 		if !running {

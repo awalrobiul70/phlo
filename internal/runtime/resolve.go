@@ -6,6 +6,8 @@ import (
 	"regexp"
 	"runtime"
 	"sort"
+	"strconv"
+	"strings"
 
 	"phlo/internal/errs"
 	"phlo/internal/paths"
@@ -180,14 +182,44 @@ func resolveVersioned(layout paths.Layout, kind, version, goos, goarch, label st
 	return "", errs.New(label + " " + version + " is not installed")
 }
 
-// ListNginx returns the manifest build and any version folder under runtime/nginx.
+// ListNginx returns every manifest build and any version folder under runtime/nginx.
 func ListNginx(manifest Manifest, layout paths.Layout, goos, goarch string) []Install {
-	return listInstalls(layout, "nginx", func() (Artifact, error) {
+	list := listInstalls(layout, "nginx", func() (Artifact, error) {
 		return manifest.LookupNginx(goos, goarch)
 	}, func(version string) error {
 		_, err := ResolveNginx(manifest, layout, version, goos, goarch)
 		return err
 	})
+	known := map[string]int{}
+	for i, item := range list {
+		known[item.Version] = i
+	}
+	for _, art := range manifest.Nginx {
+		if art.OS != goos || art.Arch != goarch {
+			continue
+		}
+		_, err := ResolveNginx(manifest, layout, art.Version, goos, goarch)
+		if i, ok := known[art.Version]; ok {
+			list[i].Downloadable = true
+			continue
+		}
+		list = append(list, Install{Version: art.Version, Installed: err == nil, Downloadable: true})
+	}
+	sort.Slice(list, func(i, j int) bool { return versionLess(list[i].Version, list[j].Version) })
+	return list
+}
+
+// versionLess compares dotted numeric versions, so 1.31.10 sorts after 1.31.9.
+func versionLess(a, b string) bool {
+	pa, pb := strings.Split(a, "."), strings.Split(b, ".")
+	for i := 0; i < len(pa) && i < len(pb); i++ {
+		na, _ := strconv.Atoi(pa[i])
+		nb, _ := strconv.Atoi(pb[i])
+		if na != nb {
+			return na < nb
+		}
+	}
+	return len(pa) < len(pb)
 }
 
 // ListMariaDB returns the manifest build and any version folder under runtime/mariadb.

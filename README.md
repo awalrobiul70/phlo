@@ -50,7 +50,7 @@ On Linux, closing the window that you started with `Phlo.sh` stops Phlo.
 
 The first time, Windows may ask for approval to write the hosts file. Phlo only edits the block between `# BEGIN PHLO` and `# END PHLO`.
 
-Download Nginx and at least one PHP version from **Settings → Runtimes** before the site can run. MariaDB, Redis, Memcached, Mailpit, phpMyAdmin, Composer, PostgreSQL, MongoDB, and the toolchains are downloaded from the same page when you want them. PostgreSQL and MongoDB stay off until you turn them on in Settings.
+Download Nginx and at least one PHP version from **Runtimes** before the site can run. MariaDB, Redis, Memcached, Mailpit, phpMyAdmin, Composer, PostgreSQL, MongoDB, and the toolchains are downloaded from the same page when you want them. PostgreSQL and MongoDB stay off until you turn them on in Settings.
 
 ## PHP and the host name
 
@@ -60,9 +60,18 @@ Download Nginx and at least one PHP version from **Settings → Runtimes** befor
 
 **Path** on a subdomain row points that host at `public_html` or another subdomain in the same project, so `www.inventory.test` can serve the same files as `inventory.test`. The subdomain folder stays on disk.
 
+## Runtimes and your own settings
+
+**Runtimes** is its own menu. It lists every program Phlo can download. Which Nginx, MariaDB, Redis, Memcached, or Mailpit build runs is still chosen in **Settings**. Nginx lists a stable and a mainline build.
+
+- **Edit nginx.conf** adds directives inside Nginx's `http` block, so they apply to every project. For example `client_max_body_size 120M;`. Phlo checks it with `nginx -t`, reloads Nginx, and puts the old file back if Nginx refuses it. The file is `config/custom/nginx.conf`.
+- **Edit config.inc.php** on the phpMyAdmin row adds PHP statements to phpMyAdmin's config, for example `$cfg['MaxTableList'] = 500;`. Phlo checks the syntax with PHP. The file is `config/custom/phpmyadmin.inc.php`.
+
+Lines that change what Phlo manages (ports, hosts, roots, logs, phpMyAdmin's server and secret) are refused.
+
 ## Add PHP or Redis by hand
 
-**Settings → Runtimes** can download a version. You can also copy a build into the Phlo folder. The folder name is the version. Reload the dashboard after you copy it. A folder is Installed only when the program Phlo runs is inside it.
+**Runtimes** can download a version. You can also copy a build into the Phlo folder. The folder name is the version. Reload the dashboard after you copy it. A folder is Installed only when the program Phlo runs is inside it.
 
 PHP: extract a Windows PHP zip so `php-cgi.exe` and `php.exe` sit in `runtime/php/8.4.3/`, or one folder under that. Both of these count:
 
@@ -104,7 +113,7 @@ If another program is using port 80, open the Phlo link that includes Phlo's por
 
 ## Check Redis and Memcached
 
-The Dashboard cards show whether each one is running, and the port on `127.0.0.1`. The usual ports are `6379` and `11211`. An application can use `localhost` for that address. If a card says stopped, download that program from **Settings → Runtimes** and press **Start**.
+The Dashboard cards show whether each one is running, and the port on `127.0.0.1`. The usual ports are `6379` and `11211`. An application can use `localhost` for that address. If a card says stopped, download that program from **Runtimes** and press **Start**.
 
 On Windows, `redis-cli` is not on the system PATH. From the Phlo folder, run the program in the version folder named on the Redis card. For Redis 8.10.2:
 
@@ -141,7 +150,7 @@ On Windows, Cron uses Cronical. If the Cron card says it is not installed, press
 
 ## Terminal
 
-**Terminal** on a project opens a shell in that folder. `php` there is the PHP selected for that folder, so `php artisan` uses that version. When Composer is downloaded under **Settings → Runtimes**, `composer` also works in that Terminal and uses the same PHP with Phlo's `runtime/composer/composer.phar`.
+**Terminal** on a project opens a shell in that folder. `php` there is the PHP selected for that folder, so `php artisan` uses that version. When Composer is downloaded under **Runtimes**, `composer` also works in that Terminal and uses the same PHP with Phlo's `runtime/composer/composer.phar`.
 
 **Settings → Toolchains** can put Node.js, Python, Java, C++, and the Docker command on that same Terminal. On Windows, a C++ program built in that Terminal runs there; add `-static` if the `.exe` should run outside it. On Linux, C++ uses the compiler from your distribution (`sudo apt install build-essential`).
 

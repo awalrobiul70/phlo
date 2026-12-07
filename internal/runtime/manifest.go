@@ -267,6 +267,20 @@ func (m Manifest) LookupTool(kind, version, goos, goarch string) (Artifact, erro
 	return Artifact{}, errs.New(fmt.Sprintf("%s is not in the Phlo manifest for %s/%s", name, goos, goarch))
 }
 
+// LookupNginxVersion finds one listed Nginx build. An empty version is the first entry for this platform.
+func (m Manifest) LookupNginxVersion(version, goos, goarch string) (Artifact, error) {
+	for _, art := range m.Nginx {
+		if art.OS == goos && art.Arch == goarch && (version == "" || art.Version == version) {
+			return art, nil
+		}
+	}
+	name := "Nginx"
+	if version != "" {
+		name += " " + version
+	}
+	return Artifact{}, errs.New(fmt.Sprintf("%s is not in the Phlo manifest for %s/%s", name, goos, goarch))
+}
+
 func (m Manifest) LookupNginx(goos, goarch string) (Artifact, error) {
 	for _, art := range m.Nginx {
 		if art.OS == goos && art.Arch == goarch {

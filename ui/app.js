@@ -813,14 +813,14 @@ function renderMailpitMeta() {
 function renderRuntimes() {
   runtimesEl.replaceChildren();
   for (const item of state.runtime.nginxVersions || []) {
-    runtimesEl.append(componentRow("Nginx", item.version, item.installed, item.downloadable, "nginx", item.version));
+    runtimesEl.append(componentRow("Nginx", item.version, item.installed, item.downloadable, "nginx", item.version, "nginx"));
   }
   for (const item of state.runtime.mariadbVersions || []) {
     runtimesEl.append(componentRow("MariaDB", item.version, item.installed, item.downloadable, "mariadb", item.version, "mariadb"));
   }
   const pma = state.runtime.phpmyadmin;
   if (pma) {
-    runtimesEl.append(componentRow("phpMyAdmin", pma.version, pma.installed, pma.downloadable, "phpmyadmin", ""));
+    runtimesEl.append(componentRow("phpMyAdmin", pma.version, pma.installed, pma.downloadable, "phpmyadmin", "", "phpmyadmin"));
   }
   const composer = state.runtime.composer;
   runtimesEl.append(componentRow("Composer", composer.version, composer.installed, composer.downloadable, "composer", ""));
@@ -857,7 +857,7 @@ function renderRuntimes() {
 }
 
 // configFiles are the settings files the Runtimes editors open, by API kind.
-const configFiles = { php: "php.ini", mariadb: "my.ini", postgres: "postgresql.conf", mongodb: "mongod.conf", cronical: "cronical.dat" };
+const configFiles = { php: "php.ini", nginx: "nginx.conf", phpmyadmin: "config.inc.php", mariadb: "my.ini", postgres: "postgresql.conf", mongodb: "mongod.conf", cronical: "cronical.dat" };
 
 function componentRow(label, version, installed, downloadable, component, phpVersion, settings) {
   const row = el("div", undefined, "runtime");

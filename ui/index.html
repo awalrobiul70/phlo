@@ -38,6 +38,7 @@
     <nav class="nav" aria-label="Main">
       <button type="button" class="nav-btn active" data-view="dashboard">Dashboard</button>
       <button type="button" class="nav-btn" data-view="settings">Settings</button>
+      <button type="button" class="nav-btn" data-view="runtimes">Runtimes</button>
       <button type="button" class="nav-btn" data-view="projects">Projects</button>
       <button type="button" class="nav-btn" data-view="guide">Guide</button>
       <button type="button" class="nav-btn" data-view="about">About</button>
@@ -488,13 +489,15 @@
               <button type="button" id="docker-check" class="secondary">Check engine</button>
             </div>
           </section>
-
-          <section class="panel">
-            <h2>Runtimes</h2>
-            <p class="hint">Edit php.ini, my.ini, postgresql.conf, or mongod.conf to add your own settings. Phlo keeps them in config/custom and adds them after its own settings on every start.</p>
-            <div id="runtimes"></div>
-          </section>
         </div>
+      </section>
+
+      <section id="view-runtimes" class="view" hidden>
+        <section class="panel">
+          <h2>Runtimes</h2>
+          <p class="hint">Download or add each program here. Edit php.ini, nginx.conf, config.inc.php (phpMyAdmin), my.ini, postgresql.conf, or mongod.conf to add your own settings. Phlo keeps them in config/custom and adds them after its own settings on every start. Choose which Nginx, MariaDB, Redis, Memcached, or Mailpit version runs in Settings.</p>
+          <div id="runtimes"></div>
+        </section>
       </section>
 
       <section id="view-projects" class="view" hidden>
@@ -536,8 +539,14 @@
           <p>Host replaces <code>inventory.test</code> with a name such as <code>myinventory.test</code>. The name has to end with the TLD from Settings, which is <code>test</code> unless you changed it. Subdomains follow the new name. <code>phpmyadmin.test</code> is reserved.</p>
           <p>Path on a subdomain row points that host at another folder in the same project: its own <code>subdomain/{name}</code> folder, <code>public_html</code>, or another subdomain. Use that when <code>www.inventory.test</code> and <code>inventory.test</code> should serve the same files. The subdomain folder stays on disk; only the document root Nginx uses changes.</p>
 
+          <h3>Runtimes menu and your own settings</h3>
+          <p>Runtimes has its own menu. It lists every program Phlo can download, with Download and, for the ones that read a settings file, an Edit button. Which Nginx, MariaDB, Redis, Memcached, or Mailpit build runs is still chosen in Settings. Nginx lists the stable build and the newest mainline build; download either, then choose it in Settings → Nginx.</p>
+          <p><strong>Edit nginx.conf</strong> adds Nginx directives inside <code>http</code>, so they apply to every project. For example <code>client_max_body_size 120M;</code> raises the upload limit for all sites; keep PHP's <code>upload_max_filesize</code> and <code>post_max_size</code> in step with it under Edit php.ini. Phlo checks the result with <code>nginx -t</code>, reloads Nginx, and puts the previous file back if Nginx refuses it. It will not accept lines that change <code>listen</code>, <code>server_name</code>, <code>root</code>, <code>server</code> blocks, the logs, or the temporary folders. phpMyAdmin keeps its own 64m upload limit.</p>
+          <p><strong>Edit config.inc.php</strong> on the phpMyAdmin row adds PHP statements to the end of phpMyAdmin's config. For example <code>$cfg['MaxTableList'] = 500;</code> shows 500 tables instead of 250 in the navigation. Leave out <code>&lt;?php</code>. Phlo sets <code>blowfish_secret</code>, <code>Servers</code>, and <code>TempDir</code> itself and refuses lines that change them. Phlo checks the syntax with PHP first. phpMyAdmin reads the file on every request, so reload its page after you save.</p>
+          <p>These files live in <code>config/custom/nginx.conf</code> and <code>config/custom/phpmyadmin.inc.php</code>. They stay when you update Phlo, like the files for php.ini and my.ini.</p>
+
           <h3>Add PHP or Redis by hand</h3>
-          <p>Settings → Runtimes can download a version. You can also copy a build into this Phlo folder. The folder name is the version. Reload the dashboard after you copy it. A folder is Installed only when the program Phlo runs is inside it, the same way a PHP folder is Installed only when <code>php-cgi.exe</code> is there.</p>
+          <p>Runtimes can download a version. You can also copy a build into this Phlo folder. The folder name is the version. Reload the dashboard after you copy it. A folder is Installed only when the program Phlo runs is inside it, the same way a PHP folder is Installed only when <code>php-cgi.exe</code> is there.</p>
           <p>For PHP, extract a Windows PHP zip so <code>php-cgi.exe</code> and <code>php.exe</code> sit in <code>runtime/php/8.4.3/</code>, or one folder under that. <code>runtime/php/8.4.3/php-cgi.exe</code> and <code>runtime/php/8.4.3/php-8.4.3-nts-Win32-vs17-x64/php-cgi.exe</code> both count. Runtimes then lists that version as Installed, and Change PHP on a project can select it.</p>
           <p>For Redis, the folder has to contain <code>redis-server.exe</code> and the DLL files that came with that build. <code>runtime/redis/8.10.2/redis-server.exe</code> counts, and so does one extra folder from the zip, such as <code>runtime/redis/8.10.2/Redis-8.10.2-Windows-x64-msys2/redis-server.exe</code>. Choose that version under Settings → Redis, then press Start.</p>
           <p>A download named phpredis is the PHP extension source, not the Redis server. Pasting that source into <code>runtime/redis/6.1.0</code> leaves <code>library.c</code> and no <code>redis-server.exe</code>, so Phlo does not treat it as an installed Redis. Use Settings → Redis → PHP extension to add the matching Windows DLL for each PHP version.</p>
@@ -546,7 +555,7 @@
           <p>MariaDB is the MySQL server. The user is <code>root</code> with an empty password. After you download phpMyAdmin from Runtimes, it opens at <code>phpmyadmin.test</code>. PostgreSQL's first start creates the user <code>postgres</code> with no password. MongoDB has no user. Copy the <code>.env</code> block from Dashboard into your project. Phlo does not write that file for you.</p>
 
           <h3>Check Redis and Memcached</h3>
-          <p>The Dashboard cards show whether Redis and Memcached are running, and the port on <code>127.0.0.1</code>. The usual ports are <code>6379</code> and <code>11211</code>. An application can use <code>localhost</code> for that address. If a card says stopped, download that program from Settings → Runtimes and press Start.</p>
+          <p>The Dashboard cards show whether Redis and Memcached are running, and the port on <code>127.0.0.1</code>. The usual ports are <code>6379</code> and <code>11211</code>. An application can use <code>localhost</code> for that address. If a card says stopped, download that program from Runtimes and press Start.</p>
           <p>On Windows, <code>redis-cli</code> is not on the system PATH. Typing <code>redis-cli</code> alone does not find it. From the Phlo folder, run the program in the version folder named on the Redis card. For Redis 8.10.2:</p>
           <pre class="env">.\runtime\redis\8.10.2\redis-cli.exe -h 127.0.0.1 -p 6379 PING
 .\runtime\redis\8.10.2\redis-cli.exe -h 127.0.0.1 -p 6379 SET phlo:test hello

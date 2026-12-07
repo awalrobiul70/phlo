@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"regexp"
 	"strings"
 )
 
@@ -38,7 +39,8 @@ func Secret(path string) (string, error) {
 }
 
 // Config is a config.inc.php that signs in as root with an empty password.
-func Config(secret, temp string, port int) string {
+// custom is the user's config/custom/phpmyadmin.inc.php (PHP statements without <?php), added last so it wins.
+func Config(secret, temp string, port int, custom string) string {
 	temp = filepath.ToSlash(temp)
 	var b strings.Builder
 	b.WriteString("<?php\n")
@@ -51,14 +53,45 @@ func Config(secret, temp string, port int) string {
 	b.WriteString("$cfg['Servers'][$i]['password'] = '';\n")
 	b.WriteString("$cfg['Servers'][$i]['AllowNoPassword'] = true;\n")
 	fmt.Fprintf(&b, "$cfg['TempDir'] = '%s';\n", temp)
+	if strings.TrimSpace(custom) != "" {
+		b.WriteString("\n// Custom settings from config/custom/phpmyadmin.inc.php\n")
+		b.WriteString(strings.TrimRight(strings.ReplaceAll(custom, "\r\n", "\n"), "\n") + "\n")
+	}
 	return b.String()
 }
 
+// protected are the settings Phlo writes itself, with where to change them instead.
+var protected = map[string]string{
+	"blowfish_secret": "Phlo keeps one secret in var/phpmyadmin",
+	"servers":         "Phlo signs in to its own MariaDB as root; change the MariaDB port in Settings",
+	"tempdir":         "Phlo keeps phpMyAdmin's cache under var/phpmyadmin",
+}
+
+var settingRe = regexp.MustCompile(`(?i)\$cfg\s*\[\s*['"]([A-Za-z0-9_]+)['"]\s*\]`)
+
+// CheckCustom refuses custom lines that change what Phlo manages. The file holds PHP statements such as
+// $cfg['MaxTableList'] = 500; without an opening <?php tag.
+func CheckCustom(text string) error {
+	for n, line := range strings.Split(strings.ReplaceAll(text, "\r\n", "\n"), "\n") {
+		trim := strings.TrimSpace(line)
+		lower := strings.ToLower(trim)
+		if strings.Contains(lower, "<?") || strings.Contains(lower, "?>") {
+			return fmt.Errorf("line %d: leave out <?php and ?>. Phlo adds them", n+1)
+		}
+		for _, match := range settingRe.FindAllStringSubmatch(trim, -1) {
+			if why, ok := protected[strings.ToLower(match[1])]; ok {
+				return fmt.Errorf("line %d: Phlo sets $cfg['%s'] itself (%s)", n+1, match[1], why)
+			}
+		}
+	}
+	return nil
+}
+
 // WriteConfig stores config.inc.php beside the phpMyAdmin files.
-func WriteConfig(dir, secret, temp string, port int) error {
+func WriteConfig(dir, secret, temp string, port int, custom string) error {
 	if err := os.MkdirAll(temp, 0o755); err != nil {
 		return err
 	}
-	body := Config(secret, temp, port)
+	body := Config(secret, temp, port, custom)
 	return os.WriteFile(filepath.Join(dir, "config.inc.php"), []byte(body), 0o644)
 }

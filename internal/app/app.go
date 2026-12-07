@@ -1423,7 +1423,7 @@ func (a *App) downloadTarget(component, version string) (phloruntime.Artifact, s
 		}
 		return art, a.Layout.PHPDir(norm, runtime.GOOS, runtime.GOARCH), nil
 	case "nginx":
-		art, err := a.Manifest.LookupNginx(runtime.GOOS, runtime.GOARCH)
+		art, err := a.Manifest.LookupNginxVersion(version, runtime.GOOS, runtime.GOARCH)
 		if err != nil {
 			return phloruntime.Artifact{}, "", err
 		}

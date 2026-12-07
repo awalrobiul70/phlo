@@ -50,6 +50,15 @@
       "sha256": "e5afe28b6a50bec92c478bfe1a4d3758206b80fb77159277bc5c4e88955c2a35",
       "format": "zip",
       "bin": "nginx.exe"
+    },
+    {
+      "version": "1.31.10",
+      "os": "windows",
+      "arch": "amd64",
+      "url": "https://nginx.org/download/nginx-1.31.10.zip",
+      "sha256": "f1ce5ab677b51bff3f40be1a696b7aa8c959897d8148ed824faee8f0a3a3a22a",
+      "format": "zip",
+      "bin": "nginx.exe"
     }
   ],
   "mariadb": [

@@ -38,7 +38,9 @@ type Input struct {
 	ErrorLog      string
 	AccessLog     string
 	TempDir       string
-	Blocks        []Block
+	// Custom is the user's config/custom/nginx.conf. It goes inside http, after Phlo's own settings and before the server blocks.
+	Custom string
+	Blocks []Block
 }
 
 // Generate writes an Nginx config that listens on 127.0.0.1, and on the host IP for project blocks.
@@ -97,6 +99,12 @@ func Generate(in Input) (string, error) {
 		fmt.Fprintf(&b, "    %s_temp_path %s;\n", sub, path)
 	}
 	fmt.Fprintf(&b, "    access_log %s;\n", accessLog)
+	if strings.TrimSpace(in.Custom) != "" {
+		b.WriteString("    # Custom settings from config/custom/nginx.conf\n")
+		for _, line := range strings.Split(strings.TrimRight(strings.ReplaceAll(in.Custom, "\r\n", "\n"), "\n"), "\n") {
+			b.WriteString("    " + line + "\n")
+		}
+	}
 	b.WriteString("    server {\n")
 	if err := writeListen(&b, in, true, false); err != nil {
 		return "", err

@@ -32,6 +32,10 @@ func (l Layout) CronicalLogDir() string { return filepath.Join(l.Var(), "log", "
 func (l Layout) CustomMariaDB() string  { return l.Custom("mariadb.ini") }
 func (l Layout) CustomPostgres() string { return l.Custom("postgresql.conf") }
 func (l Layout) CustomMongoDB() string  { return l.Custom("mongod.conf") }
+func (l Layout) CustomNginx() string    { return l.Custom("nginx.conf") }
+func (l Layout) CustomPHPMyAdmin() string {
+	return l.Custom("phpmyadmin.inc.php")
+}
 func (l Layout) ManifestFile() string {
 	return filepath.Join(l.Root, "config", "manifest.json")
 }
